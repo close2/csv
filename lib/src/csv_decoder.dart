@@ -529,6 +529,15 @@ class _CsvDecoderSink extends StringConversionSink {
 
   @override
   void close() {
+    final deferred = _deferredCharacter;
+    if (deferred != null) {
+      _deferredCharacter = null;
+      // At EOF, a delimiter prefix may be literal field data. Finish parsing
+      // pending input before finalizing the row and closing the output sink.
+      _processChunk(deferred, 0, deferred.length, true);
+      return;
+    }
+
     if (_isFirstChunk && _headerBuffer != null && _headerBuffer!.isNotEmpty) {
       final combined = _headerBuffer.toString();
       final start = _checkBOMAndSep(combined);
