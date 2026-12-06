@@ -72,7 +72,22 @@ class Csv {
           parseHeaders: parseHeaders,
           fieldTransform: decoderTransform,
           dynamicTyping: dynamicTyping,
-        );
+        ) {
+    if (fieldDelimiter.isEmpty) {
+      throw ArgumentError.value(
+        fieldDelimiter,
+        'fieldDelimiter',
+        'must not be empty',
+      );
+    }
+    if (lineDelimiter.isEmpty) {
+      throw ArgumentError.value(
+        lineDelimiter,
+        'lineDelimiter',
+        'must not be empty',
+      );
+    }
+  }
 
   /// Creates a [Csv] instance configured for Excel.
   ///

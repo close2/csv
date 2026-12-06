@@ -63,6 +63,9 @@ class CsvDecoder extends StreamTransformerBase<String, List<dynamic>> {
   /// Each row is a `List<dynamic>`. If [parseHeaders] is true,
   /// each row (except the header) is a [CsvRow].
   List<List<dynamic>> convert(String input) {
+    _validateConfiguration();
+    if (input.isEmpty) return [];
+
     final output = <List<dynamic>>[];
     final outSink = _CollectorSink<List<dynamic>>(output);
     final sink = _createSink(outSink);
@@ -80,7 +83,34 @@ class CsvDecoder extends StreamTransformerBase<String, List<dynamic>> {
     return _createSink(sink);
   }
 
+  void _validateConfiguration() {
+    final delimiter = fieldDelimiter;
+    if (delimiter != null && delimiter.isEmpty) {
+      throw ArgumentError.value(
+        delimiter,
+        'fieldDelimiter',
+        'must not be empty',
+      );
+    }
+    if (quoteCharacter.length != 1) {
+      throw ArgumentError.value(
+        quoteCharacter,
+        'quoteCharacter',
+        'must be a single character',
+      );
+    }
+    final escape = escapeCharacter;
+    if (escape != null && escape.length != 1) {
+      throw ArgumentError.value(
+        escape,
+        'escapeCharacter',
+        'must be a single character',
+      );
+    }
+  }
+
   StringConversionSink _createSink(Sink<List<dynamic>> sink) {
+    _validateConfiguration();
     return _CsvDecoderSink(
       sink,
       fieldDelimiter,
@@ -170,13 +200,6 @@ class _CsvDecoderSink extends StringConversionSink {
     this._parseHeaders,
     this._dynamicTyping,
   ) {
-    if (_presetDelimiter != null && _presetDelimiter.isEmpty) {
-      throw ArgumentError.value(
-        _presetDelimiter,
-        'fieldDelimiter',
-        'must not be empty',
-      );
-    }
     _delimiter = _presetDelimiter;
     if (_delimiter == null) {
       _headerBuffer = StringBuffer();
@@ -301,7 +324,8 @@ class _CsvDecoderSink extends StringConversionSink {
           }
         }
         if (match) {
-          _deferredCharacter = chunk.substring(end - len, end);
+          _deferredCharacter =
+              chunk.substring(end - len, end) + (_deferredCharacter ?? '');
           end -= len;
           break;
         }
@@ -383,7 +407,8 @@ class _CsvDecoderSink extends StringConversionSink {
                   if (match) {
                     // Partial match found! Defer the whole thing from 'i'.
                     // i is the quote.
-                    _deferredCharacter = chunk.substring(i, end);
+                    _deferredCharacter =
+                        chunk.substring(i, end) + (_deferredCharacter ?? '');
                     end = i;
                     // Break the loop by setting i = end?
                     // The loop condition is i < end.

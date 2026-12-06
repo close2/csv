@@ -12,9 +12,11 @@ import 'csv_row.dart';
 /// and returns the full CSV string.
 class CsvEncoder extends StreamTransformerBase<List<dynamic>, String> {
   /// The separator between fields.
+  /// An empty delimiter throws [ArgumentError] when encoding starts.
   final String fieldDelimiter;
 
   /// The separator between lines.
+  /// An empty delimiter throws [ArgumentError] when encoding starts.
   final String lineDelimiter;
 
   /// The character used for quoting fields.
@@ -48,10 +50,50 @@ class CsvEncoder extends StreamTransformerBase<List<dynamic>, String> {
     this.quoteMode = QuoteMode.necessary,
     this.addBom = false,
     this.fieldTransform,
-  }) : escapeCharacter = escapeCharacter ?? quoteCharacter;
+  }) : assert(
+         quoteCharacter.length == 1,
+         'quoteCharacter must be a single character',
+       ),
+       assert(
+         escapeCharacter == null || escapeCharacter.length == 1,
+         'escapeCharacter must be a single character',
+       ),
+       escapeCharacter = escapeCharacter ?? quoteCharacter;
+
+  void _validateConfiguration() {
+    if (fieldDelimiter.isEmpty) {
+      throw ArgumentError.value(
+        fieldDelimiter,
+        'fieldDelimiter',
+        'must not be empty',
+      );
+    }
+    if (lineDelimiter.isEmpty) {
+      throw ArgumentError.value(
+        lineDelimiter,
+        'lineDelimiter',
+        'must not be empty',
+      );
+    }
+    if (quoteCharacter.length != 1) {
+      throw ArgumentError.value(
+        quoteCharacter,
+        'quoteCharacter',
+        'must be a single character',
+      );
+    }
+    if (escapeCharacter.length != 1) {
+      throw ArgumentError.value(
+        escapeCharacter,
+        'escapeCharacter',
+        'must be a single character',
+      );
+    }
+  }
 
   /// Converts all [rows] into a CSV string.
   String convert(List<List<dynamic>> rows) {
+    _validateConfiguration();
     if (rows.isEmpty) return addBom ? '\ufeff' : '';
 
     final buffer = StringBuffer();
@@ -77,7 +119,7 @@ class CsvEncoder extends StreamTransformerBase<List<dynamic>, String> {
       }
       final String? header = isCsvRow ? row.getHeaderName(j) : null;
       buffer.write(
-        encodeField(
+        _encodeFieldUnchecked(
           row[j],
           fieldDelimiter,
           quoteCharacter,
@@ -107,6 +149,49 @@ class CsvEncoder extends StreamTransformerBase<List<dynamic>, String> {
   /// - [QuoteMode.necessary]: Fields are quoted only if they contain delimiters,
   ///   newlines, quotes, or leading/trailing spaces.
   static String encodeField(
+    dynamic field,
+    String fieldDelimiter,
+    String quoteCharacter,
+    String escapeCharacter,
+    QuoteMode quoteMode,
+    dynamic Function(dynamic field, int index, String? header)? transform,
+    int index,
+    String? header,
+  ) {
+    if (fieldDelimiter.isEmpty) {
+      throw ArgumentError.value(
+        fieldDelimiter,
+        'fieldDelimiter',
+        'must not be empty',
+      );
+    }
+    if (quoteCharacter.length != 1) {
+      throw ArgumentError.value(
+        quoteCharacter,
+        'quoteCharacter',
+        'must be a single character',
+      );
+    }
+    if (escapeCharacter.length != 1) {
+      throw ArgumentError.value(
+        escapeCharacter,
+        'escapeCharacter',
+        'must be a single character',
+      );
+    }
+    return _encodeFieldUnchecked(
+      field,
+      fieldDelimiter,
+      quoteCharacter,
+      escapeCharacter,
+      quoteMode,
+      transform,
+      index,
+      header,
+    );
+  }
+
+  static String _encodeFieldUnchecked(
     dynamic field,
     String fieldDelimiter,
     String quoteCharacter,
@@ -163,7 +248,9 @@ class _EncoderEventSink implements EventSink<List<dynamic>> {
   final EventSink<String> _eventSink;
   bool _isFirstRow = true;
 
-  _EncoderEventSink(this._encoder, this._eventSink);
+  _EncoderEventSink(this._encoder, this._eventSink) {
+    _encoder._validateConfiguration();
+  }
 
   @override
   void add(List<dynamic> row) {
