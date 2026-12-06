@@ -12,6 +12,7 @@ import 'csv_row.dart';
 /// as a `List<List<dynamic>>`.
 class CsvDecoder extends StreamTransformerBase<String, List<dynamic>> {
   /// The separator between fields. If null, it will be auto-detected.
+  /// An empty delimiter throws [ArgumentError] when conversion starts.
   final String? fieldDelimiter;
 
   /// The character used for quoting fields.
@@ -62,8 +63,6 @@ class CsvDecoder extends StreamTransformerBase<String, List<dynamic>> {
   /// Each row is a `List<dynamic>`. If [parseHeaders] is true,
   /// each row (except the header) is a [CsvRow].
   List<List<dynamic>> convert(String input) {
-    if (input.isEmpty) return [];
-
     final output = <List<dynamic>>[];
     final outSink = _CollectorSink<List<dynamic>>(output);
     final sink = _createSink(outSink);
@@ -171,6 +170,13 @@ class _CsvDecoderSink extends StringConversionSink {
     this._parseHeaders,
     this._dynamicTyping,
   ) {
+    if (_presetDelimiter != null && _presetDelimiter.isEmpty) {
+      throw ArgumentError.value(
+        _presetDelimiter,
+        'fieldDelimiter',
+        'must not be empty',
+      );
+    }
     _delimiter = _presetDelimiter;
     if (_delimiter == null) {
       _headerBuffer = StringBuffer();
