@@ -605,17 +605,13 @@ class _CsvDecoderSink extends StringConversionSink {
     final possibleDelimiters = [',', ';', '\t', '|'];
     String? bestDelimiter;
     var maxScore = -1;
-    final lines = input.split(RegExp(r'\r\n|\r|\n'));
     for (final delimiter in possibleDelimiters) {
       if (!input.contains(delimiter)) continue;
       var totalFields = 0;
       var lastFieldCount = -1;
       var consistencyBonus = 0;
-      // We only look at the first 10 lines for performance.
-      for (var j = 0; j < (lines.length > 10 ? 10 : lines.length); j++) {
-        final line = lines[j];
-        if (line.isEmpty) continue;
-        final count = delimiter.allMatches(line).length;
+      // Quoted delimiters and newlines belong to fields, not record structure.
+      for (final count in _countRecordDelimiters(input, delimiter)) {
         if (count > 0) {
           totalFields += count;
           // Consistency bonus: If lines have the same number of delimiters,
@@ -633,5 +629,50 @@ class _CsvDecoderSink extends StringConversionSink {
       }
     }
     return bestDelimiter ?? ',';
+  }
+
+  List<int> _countRecordDelimiters(String input, String delimiter) {
+    final counts = <int>[];
+    const possibleSeparators = {44, 59, 9, 124}; // comma, semicolon, tab, pipe
+    final quote = _quoteCharacter.codeUnitAt(0);
+    final escape = (_escapeCharacter ?? _quoteCharacter).codeUnitAt(0);
+    final separator = delimiter.codeUnitAt(0);
+    var inQuotes = false;
+    var atFieldStart = true;
+    var hasContent = false;
+    var count = 0;
+    for (var i = 0; i < input.length; i++) {
+      final code = input.codeUnitAt(i);
+      if (inQuotes) {
+        if (code == escape &&
+            i + 1 < input.length &&
+            input.codeUnitAt(i + 1) == quote) {
+          i++;
+        } else if (code == quote &&
+            (i + 1 == input.length ||
+                possibleSeparators.contains(input.codeUnitAt(i + 1)) ||
+                input.codeUnitAt(i + 1) == 10 ||
+                input.codeUnitAt(i + 1) == 13)) {
+          inQuotes = false;
+        }
+      } else if (code == 10 || code == 13) {
+        if (hasContent) counts.add(count);
+        if (counts.length == 10) return counts;
+        count = 0;
+        hasContent = false;
+        atFieldStart = true;
+      } else {
+        hasContent = true;
+        if (possibleSeparators.contains(code)) {
+          if (code == separator) count++;
+          atFieldStart = true;
+        } else {
+          if (atFieldStart && code == quote) inQuotes = true;
+          atFieldStart = false;
+        }
+      }
+    }
+    if (hasContent) counts.add(count);
+    return counts;
   }
 }
