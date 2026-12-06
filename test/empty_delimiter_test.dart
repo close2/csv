@@ -5,6 +5,9 @@ void main() {
   final invalidDelimiter = isA<ArgumentError>()
       .having((error) => error.name, 'name', 'fieldDelimiter')
       .having((error) => error.invalidValue, 'invalidValue', '');
+  final invalidLineDelimiter = isA<ArgumentError>()
+      .having((error) => error.name, 'name', 'lineDelimiter')
+      .having((error) => error.invalidValue, 'invalidValue', '');
 
   test('chunked conversion rejects an empty delimiter', () {
     expect(
@@ -56,6 +59,65 @@ void main() {
     expect(const CsvDecoder(fieldDelimiter: '::').convert('a::b'), [
       ['a', 'b'],
     ]);
+  });
+
+  test('CsvEncoder rejects an empty fieldDelimiter', () {
+    expect(
+      () => const CsvEncoder(fieldDelimiter: '').convert([
+        ['a', 'b'],
+      ]),
+      throwsA(invalidDelimiter),
+    );
+    expect(
+      () => const CsvEncoder(fieldDelimiter: '').convert([]),
+      throwsA(invalidDelimiter),
+    );
+    expect(
+      () => CsvEncoder.encodeField(
+        'a',
+        '',
+        '"',
+        '"',
+        QuoteMode.necessary,
+        null,
+        0,
+        null,
+      ),
+      throwsA(invalidDelimiter),
+    );
+  });
+
+  test('CsvEncoder stream rejects an empty fieldDelimiter', () async {
+    await expectLater(
+      () => Stream<List<dynamic>>.value([
+        'a',
+        'b',
+      ]).transform(const CsvEncoder(fieldDelimiter: '')).toList(),
+      throwsA(invalidDelimiter),
+    );
+  });
+
+  test('CsvEncoder rejects an empty lineDelimiter', () {
+    expect(
+      () => const CsvEncoder(lineDelimiter: '').convert([
+        ['a'],
+      ]),
+      throwsA(invalidLineDelimiter),
+    );
+  });
+
+  test('CsvEncoder stream rejects an empty lineDelimiter', () async {
+    await expectLater(
+      () => Stream<List<dynamic>>.value([
+        'a',
+      ]).transform(const CsvEncoder(lineDelimiter: '')).toList(),
+      throwsA(invalidLineDelimiter),
+    );
+  });
+
+  test('Csv facade rejects empty delimiters even with autoDetect enabled', () {
+    expect(() => Csv(fieldDelimiter: ''), throwsA(invalidDelimiter));
+    expect(() => Csv(lineDelimiter: ''), throwsA(invalidLineDelimiter));
   });
 }
 

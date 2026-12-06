@@ -1,3 +1,7 @@
+# 8.0.1
+- Reject empty `fieldDelimiter` and `lineDelimiter` across `CsvDecoder`, `CsvEncoder`, and `Csv` with `ArgumentError` instead of hanging or producing malformed output (#80). (Thanks https://github.com/zezo12322)
+- Preserve deferred trailing characters (partial multi-character delimiters, quotes/escapes, and CR) at end of input and across stacked chunk-boundary deferrals (#79). (Thanks https://github.com/zezo12322)
+
 # 8.0.0
 Fix stream nesting issue (#77): `stream.transform(csv.decoder).toList()` now
 correctly returns `List<List<dynamic>>` instead of `List<List<List<dynamic>>>`.
