@@ -183,6 +183,8 @@ class _CsvDecoderSink extends StringConversionSink {
 
   String? _delimiter;
   bool _inQuotes = false;
+  bool _fieldWasQuoted = false;
+  bool _rowHasQuotedField = false;
   final _buffer = StringBuffer();
   StringBuffer? _headerBuffer;
   var _currentRow = <dynamic>[];
@@ -302,36 +304,6 @@ class _CsvDecoderSink extends StringConversionSink {
       }
     }
 
-    // Check for partial multi-char delimiter at the end (Normal State only)
-    if (!isLast &&
-        !_inQuotes &&
-        _delimiter != null &&
-        _delimiter!.length > 1 &&
-        end > start) {
-      final delim = _delimiter!;
-      // We only care about suffixes shorter than the delimiter.
-      // E.g. delim "::", chunk ends with ":".
-      var limit = delim.length - 1;
-      if (limit > end - start) limit = end - start;
-
-      for (var len = limit; len > 0; len--) {
-        // Check if chunk suffix of length 'len' matches delim prefix
-        var match = true;
-        for (var j = 0; j < len; j++) {
-          if (chunk.codeUnitAt(end - len + j) != delim.codeUnitAt(j)) {
-            match = false;
-            break;
-          }
-        }
-        if (match) {
-          _deferredCharacter =
-              chunk.substring(end - len, end) + (_deferredCharacter ?? '');
-          end -= len;
-          break;
-        }
-      }
-    }
-
     // Check for split CRLF (Normal State only)
     // If chunk ends with \r, defer it to check if next chunk starts with \n
     if (_deferredCharacter == null &&
@@ -366,10 +338,16 @@ class _CsvDecoderSink extends StringConversionSink {
         // --- QUOTED STATE ---
         if (charCode == escapeCode &&
             i + 1 < end &&
-            chunk.codeUnitAt(i + 1) == quoteCode) {
-          // Handle escaped quote (e.g., "" or \")
+            (chunk.codeUnitAt(i + 1) == quoteCode ||
+                (escapeCode != quoteCode &&
+                    chunk.codeUnitAt(i + 1) == escapeCode))) {
+          // Handle escaped quote (e.g., "" or \") or escaped escape (e.g., \\)
           if (i > anchor) _buffer.write(chunk.substring(anchor, i));
-          _buffer.write(_quoteCharacter);
+          _buffer.write(
+            chunk.codeUnitAt(i + 1) == quoteCode
+                ? _quoteCharacter
+                : actualEscapeChar,
+          );
           i++;
           anchor = i + 1;
         } else if (charCode == quoteCode) {
@@ -377,7 +355,15 @@ class _CsvDecoderSink extends StringConversionSink {
           // A closing quote must be followed by a delimiter, a newline, or EOF.
           var isClosingQuote = false;
           if (i + 1 == end) {
-            isClosingQuote = true;
+            if (isLast) {
+              isClosingQuote = true;
+            } else {
+              if (i > anchor) _buffer.write(chunk.substring(anchor, i));
+              _deferredCharacter =
+                  _quoteCharacter + (_deferredCharacter ?? '');
+              anchor = end;
+              break;
+            }
           } else {
             // Fast path for single-character delimiters
             if (delimCode != null) {
@@ -437,6 +423,8 @@ class _CsvDecoderSink extends StringConversionSink {
         if (charCode == quoteCode && _buffer.isEmpty && i == anchor) {
           // Start of a quoted field.
           _inQuotes = true;
+          _fieldWasQuoted = true;
+          _rowHasQuotedField = true;
           anchor = i + 1;
         } else if (delimCode != null
             ? charCode == delimCode
@@ -445,6 +433,7 @@ class _CsvDecoderSink extends StringConversionSink {
           if (i > anchor) _buffer.write(chunk.substring(anchor, i));
           _currentRow.add(_transform(_buffer.toString()));
           _fieldIndex++;
+          _fieldWasQuoted = false;
           _buffer.clear();
           if (delimCode == null) i += delim.length - 1;
           anchor = i + 1;
@@ -453,6 +442,7 @@ class _CsvDecoderSink extends StringConversionSink {
           if (i > anchor) _buffer.write(chunk.substring(anchor, i));
           _currentRow.add(_transform(_buffer.toString()));
           _fieldIndex++;
+          _fieldWasQuoted = false;
           _buffer.clear();
           _finalizeRow();
           if (i + 1 < end &&
@@ -466,9 +456,31 @@ class _CsvDecoderSink extends StringConversionSink {
       i++;
     }
 
-    // Capture any remaining text in the chunk.
+    // Capture any remaining text in the chunk, deferring any trailing partial
+    // multi-character delimiter in Normal State until the next chunk.
     if (anchor < end) {
-      _buffer.write(chunk.substring(anchor, end));
+      if (!isLast && !_inQuotes && delimCode == null) {
+        var limit = delim.length - 1;
+        if (limit > end - anchor) limit = end - anchor;
+        for (var len = limit; len > 0; len--) {
+          var match = true;
+          for (var j = 0; j < len; j++) {
+            if (chunk.codeUnitAt(end - len + j) != delim.codeUnitAt(j)) {
+              match = false;
+              break;
+            }
+          }
+          if (match) {
+            _deferredCharacter =
+                chunk.substring(end - len, end) + (_deferredCharacter ?? '');
+            end -= len;
+            break;
+          }
+        }
+      }
+      if (anchor < end) {
+        _buffer.write(chunk.substring(anchor, end));
+      }
     }
 
     if (isLast) close();
@@ -490,7 +502,7 @@ class _CsvDecoderSink extends StringConversionSink {
       final newlineIndex = head.indexOf(RegExp(r'\r\n|\r|\n'));
       if (newlineIndex != -1) {
         final sepLine = head.substring(0, newlineIndex);
-        final potentialSep = sepLine.substring(4).trim();
+        final potentialSep = sepLine.substring(4);
         if (potentialSep.isNotEmpty) {
           _delimiter = potentialSep;
           offset += newlineIndex;
@@ -509,7 +521,9 @@ class _CsvDecoderSink extends StringConversionSink {
   /// Finalizes the current row, emits it to the output sink, and resets state.
   /// Handles header parsing and [CsvRow] conversion if enabled.
   void _finalizeRow() {
-    if (!_skipEmptyLines || _currentRow.any((e) => e != '')) {
+    if (!_skipEmptyLines ||
+        _rowHasQuotedField ||
+        _currentRow.any((e) => e != '')) {
       if (_parseHeaders && _headers == null) {
         // First row is the header row.
         _headers = {
@@ -526,6 +540,7 @@ class _CsvDecoderSink extends StringConversionSink {
     }
     _currentRow = [];
     _fieldIndex = 0;
+    _rowHasQuotedField = false;
   }
 
   dynamic _transform(String field) {
@@ -584,10 +599,14 @@ class _CsvDecoderSink extends StringConversionSink {
       return;
     }
 
-    if (!_isFirstChunk || _buffer.isNotEmpty || _currentRow.isNotEmpty) {
-      if (_currentRow.isNotEmpty || _buffer.isNotEmpty) {
+    if (!_isFirstChunk ||
+        _buffer.isNotEmpty ||
+        _currentRow.isNotEmpty ||
+        _fieldWasQuoted) {
+      if (_currentRow.isNotEmpty || _buffer.isNotEmpty || _fieldWasQuoted) {
         _currentRow.add(_transform(_buffer.toString()));
         _fieldIndex++;
+        _fieldWasQuoted = false;
         _finalizeRow();
         _buffer.clear();
       }
@@ -598,36 +617,119 @@ class _CsvDecoderSink extends StringConversionSink {
   /// Automatically detects the delimiter by analyzing the first few lines of the input.
   ///
   /// It scores possible delimiters based on:
-  /// 1. Frequency: Total number of occurrences.
-  /// 2. Consistency: Bonus points if lines have the same number of delimiters.
+  /// 1. Frequency: Total number of occurrences outside quoted fields.
+  /// 2. Consistency: Uniform delimiter count across non-empty rows.
   String _detectDelimiter(String input) {
     if (input.isEmpty) return ',';
-    final possibleDelimiters = [',', ';', '\t', '|'];
+    const possibleDelimiters = [',', ';', '\t', '|'];
+    final int quoteCode = _quoteCharacter.codeUnitAt(0);
+    final int escapeCode = (_escapeCharacter ?? _quoteCharacter).codeUnitAt(0);
+
+    bool isCandidateCode(int code) =>
+        code == 44 || code == 59 || code == 9 || code == 124;
+
     String? bestDelimiter;
+    var bestIsUniform = false;
     var maxScore = -1;
-    final lines = input.split(RegExp(r'\r\n|\r|\n'));
+
     for (final delimiter in possibleDelimiters) {
       if (!input.contains(delimiter)) continue;
+      final int delimCode = delimiter.codeUnitAt(0);
+
+      var inQuotes = false;
+      var canOpenQuote = true;
+      var currentRowDelims = 0;
+      var rowHasContent = false;
+      var rowsSeen = 0;
       var totalFields = 0;
       var lastFieldCount = -1;
       var consistencyBonus = 0;
-      // We only look at the first 10 lines for performance.
-      for (var j = 0; j < (lines.length > 10 ? 10 : lines.length); j++) {
-        final line = lines[j];
-        if (line.isEmpty) continue;
-        final count = delimiter.allMatches(line).length;
-        if (count > 0) {
-          totalFields += count;
-          // Consistency bonus: If lines have the same number of delimiters,
-          // it's highly likely to be the correct one.
-          if (lastFieldCount != -1 && count == lastFieldCount) {
-            consistencyBonus += 2;
+      var isUniform = true;
+
+      for (var i = 0; i < input.length && rowsSeen < 10; i++) {
+        final c = input.codeUnitAt(i);
+        if (inQuotes) {
+          if (c == escapeCode &&
+              i + 1 < input.length &&
+              (input.codeUnitAt(i + 1) == quoteCode ||
+                  (escapeCode != quoteCode &&
+                      input.codeUnitAt(i + 1) == escapeCode))) {
+            i++;
+          } else if (c == quoteCode) {
+            final nextIndex = i + 1;
+            if (nextIndex == input.length) {
+              inQuotes = false;
+              canOpenQuote = false;
+            } else {
+              final nextCode = input.codeUnitAt(nextIndex);
+              if (nextCode == 10 ||
+                  nextCode == 13 ||
+                  isCandidateCode(nextCode)) {
+                inQuotes = false;
+                canOpenQuote = false;
+              }
+            }
           }
-          lastFieldCount = count;
+        } else {
+          if (c == quoteCode && canOpenQuote) {
+            inQuotes = true;
+            rowHasContent = true;
+            canOpenQuote = false;
+          } else if (c == delimCode) {
+            currentRowDelims++;
+            rowHasContent = true;
+            canOpenQuote = true;
+          } else if (c == 13 || c == 10) {
+            if (c == 13 &&
+                i + 1 < input.length &&
+                input.codeUnitAt(i + 1) == 10) {
+              i++;
+            }
+            if (rowHasContent) {
+              rowsSeen++;
+              totalFields += currentRowDelims;
+              if (currentRowDelims == 0) {
+                isUniform = false;
+              } else if (lastFieldCount != -1 &&
+                  currentRowDelims == lastFieldCount) {
+                consistencyBonus += 2;
+              }
+              if (lastFieldCount != -1 && currentRowDelims != lastFieldCount) {
+                isUniform = false;
+              }
+              lastFieldCount = currentRowDelims;
+              currentRowDelims = 0;
+              rowHasContent = false;
+            }
+            canOpenQuote = true;
+          } else {
+            rowHasContent = true;
+            canOpenQuote = isCandidateCode(c);
+          }
         }
       }
+
+      if (rowsSeen < 10 && rowHasContent) {
+        rowsSeen++;
+        totalFields += currentRowDelims;
+        if (currentRowDelims == 0) {
+          isUniform = false;
+        } else if (lastFieldCount != -1 &&
+            currentRowDelims == lastFieldCount) {
+          consistencyBonus += 2;
+        }
+        if (lastFieldCount != -1 && currentRowDelims != lastFieldCount) {
+          isUniform = false;
+        }
+      }
+
+      if (totalFields == 0) continue;
+
+      final uniform = rowsSeen > 0 && isUniform;
       final score = totalFields + consistencyBonus;
-      if (score > maxScore) {
+      if ((uniform && !bestIsUniform) ||
+          (uniform == bestIsUniform && score > maxScore)) {
+        bestIsUniform = uniform;
         maxScore = score;
         bestDelimiter = delimiter;
       }

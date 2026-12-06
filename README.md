@@ -31,20 +31,17 @@ The `Csv` class and `CsvDecoder` support:
 *   **Escape Character**: Must be a **single character** (if provided). Defaults to the quote character.
 *   **Line Delimiters**: The decoder automatically handles `\r`, `\n`, and `\r\n`. The encoder allows specifying a custom `lineDelimiter` (defaults to `\r\n`).
 
-## ⚠️ Important: Line Endings & Windows
+## ⚠️ Important: Line Endings (`\r\n` vs `\n`)
 
-The default line delimiter is `\r\n` (CRLF) as specified by RFC 4180.
+By default, the encoder uses `\r\n` (CRLF) as specified by RFC 4180.
 
-**Be careful on Windows!**
-If you write the CSV string directly to a file using certain methods (like `File.writeAsString` without specifying strict options or redirecting `stdout`), Windows file handling might automatically convert `\n` to `\r\n`. Since the CSV already contains `\r\n`, this can result in double carriage returns: `\r\r\n`.
+Dart's `dart:io` file APIs (`File.writeAsString` and `File.openWrite`) write exact UTF-8 bytes without newline translation on all platforms, including Windows. However, external text-mode channels — such as `adb shell cat`, Windows PowerShell 5.1 `>` redirection, plain-text sharing/email (`Share.share`, SMTP, FTP ASCII mode), or re-saving in Python on Windows without `newline=''` — may translate `\n` to `\r\n`, turning `\r\n` into `\r\r\n` ([#30](https://github.com/close2/csv/issues/30)).
 
-To avoid this, either:
-1.  **Use `\n` as the line delimiter:**
-    ```dart
-    final codec = Csv(lineDelimiter: '\n');
-    final csvString = codec.encode(data);
-    ```
-2.  **Use a binary writer** (e.g., `File.openWrite()`) which writes bytes exactly as they are.
+If your output passes through a text-mode channel that performs newline translation, set `lineDelimiter: '\n'`:
+```dart
+final codec = Csv(lineDelimiter: '\n');
+final csvString = codec.encode(data);
+```
 
 ## Usage
 

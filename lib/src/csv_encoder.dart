@@ -128,6 +128,7 @@ class CsvEncoder extends StreamTransformerBase<List<dynamic>, String> {
           fieldTransform,
           j,
           header,
+          lineDelimiter: lineDelimiter,
         ),
       );
     }
@@ -199,8 +200,9 @@ class CsvEncoder extends StreamTransformerBase<List<dynamic>, String> {
     QuoteMode quoteMode,
     dynamic Function(dynamic field, int index, String? header)? transform,
     int index,
-    String? header,
-  ) {
+    String? header, {
+    String? lineDelimiter,
+  }) {
     if (transform != null) {
       field = transform(field, index, header);
     }
@@ -220,6 +222,7 @@ class CsvEncoder extends StreamTransformerBase<List<dynamic>, String> {
         // A field needs quoting if it contains special characters or whitespace.
         needsQuotes =
             stringValue.contains(fieldDelimiter) ||
+            (lineDelimiter != null && stringValue.contains(lineDelimiter)) ||
             stringValue.contains('\n') ||
             stringValue.contains('\r') ||
             stringValue.contains(quoteCharacter) ||
@@ -229,8 +232,16 @@ class CsvEncoder extends StreamTransformerBase<List<dynamic>, String> {
     }
 
     if (needsQuotes) {
-      // Escape the quote character by prefixing it with the escape character.
-      final escaped = stringValue.replaceAll(
+      // Escape the escape character itself (when distinct from quoteCharacter)
+      // before escaping the quote character.
+      var escaped = stringValue;
+      if (escapeCharacter != quoteCharacter) {
+        escaped = escaped.replaceAll(
+          escapeCharacter,
+          '$escapeCharacter$escapeCharacter',
+        );
+      }
+      escaped = escaped.replaceAll(
         quoteCharacter,
         '$escapeCharacter$quoteCharacter',
       );

@@ -1,3 +1,11 @@
+# 8.0.2
+- Fix custom `escapeCharacter` handling when encoding and decoding embedded or trailing escape characters (e.g., `\\` when `escapeCharacter: r'\'`).
+- Defer trailing quotes at non-final chunk boundaries when `escapeCharacter != quoteCharacter` instead of treating chunk ends as EOF, and avoid splitting chunks that end on a complete multi-character delimiter (e.g., `a::`).
+- Make delimiter auto-detection quote-aware and preserve whitespace delimiters such as `sep=\t` in header hints.
+- Preserve single quoted empty fields (`""`) at end of input and across rows.
+- Quote fields containing custom `lineDelimiter` values under `QuoteMode.necessary`.
+- Clarify the line-endings note in `README.md` regarding `dart:io` vs external text-mode channels (#30).
+
 # 8.0.1
 - Reject empty `fieldDelimiter` and `lineDelimiter` across `CsvDecoder`, `CsvEncoder`, and `Csv` with `ArgumentError` instead of hanging or producing malformed output (#80). (Thanks https://github.com/zezo12322)
 - Preserve deferred trailing characters (partial multi-character delimiters, quotes/escapes, and CR) at end of input and across stacked chunk-boundary deferrals (#79). (Thanks https://github.com/zezo12322)
