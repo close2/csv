@@ -283,6 +283,37 @@ void main() {
       expect(codecNoSkip.decode(input).length, equals(4));
     });
 
+    test('skipEmptyLines keeps rows made of empty fields', () {
+      // A blank line decodes to a single empty field and is skipped, but a
+      // line that only contains delimiters (e.g. `,` or `,,`) is a real record
+      // of empty fields and must be preserved.
+      final codec = Csv(skipEmptyLines: true, autoDetect: false);
+      expect(
+        codec.decode('a,b\n,\nc,d'),
+        equals([
+          ['a', 'b'],
+          ['', ''],
+          ['c', 'd'],
+        ]),
+      );
+      expect(
+        codec.decode('x,y,z\n,,\n1,2,3'),
+        equals([
+          ['x', 'y', 'z'],
+          ['', '', ''],
+          ['1', '2', '3'],
+        ]),
+      );
+      // A truly blank line is still skipped.
+      expect(
+        codec.decode('a\n\nb'),
+        equals([
+          ['a'],
+          ['b'],
+        ]),
+      );
+    });
+
     test('fieldTransform - decimal separator', () {
       final encoder = CsvEncoder(
         fieldDelimiter: ';',
