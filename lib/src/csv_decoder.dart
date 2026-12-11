@@ -521,9 +521,12 @@ class _CsvDecoderSink extends StringConversionSink {
   /// Finalizes the current row, emits it to the output sink, and resets state.
   /// Handles header parsing and [CsvRow] conversion if enabled.
   void _finalizeRow() {
-    if (!_skipEmptyLines ||
-        _rowHasQuotedField ||
-        _currentRow.any((e) => e != '')) {
+    // An "empty line" is a line with no content, which decodes to a single
+    // empty field (e.g. a blank line between records). A line that contains
+    // one or more delimiters (e.g. `,` or `,,`) decodes to several empty
+    // fields and is a real record, so it must not be skipped.
+    final isEmptyLine = _currentRow.length == 1 && _currentRow.first == '';
+    if (!_skipEmptyLines || _rowHasQuotedField || !isEmptyLine) {
       if (_parseHeaders && _headers == null) {
         // First row is the header row.
         _headers = {
