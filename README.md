@@ -153,6 +153,21 @@ void main() {
 }
 ```
 
+### Empty Lines
+
+By default (`skipEmptyLines: true`) only lines without any content are skipped.
+A line made of delimiters only (e.g. `,,`) or containing a quoted empty field
+(`""`) is a record of empty fields and is kept. Spreadsheet exports often
+contain such rows; use `skipEmptyLinesGreedy: true` (PapaParse's `'greedy'`)
+to drop every row whose fields are all empty or whitespace-only.
+
+```dart
+final input = 'a,b\n\n,\nc,d';
+Csv().decode(input);                           // [[a, b], [, ], [c, d]]
+Csv(skipEmptyLinesGreedy: true).decode(input); // [[a, b], [c, d]]
+Csv(skipEmptyLines: false).decode(input);      // [[a, b], [], [, ], [c, d]]
+```
+
 ### Dynamic Typing
 
 Automatically convert values that look like numbers or booleans into their respective Dart types.
