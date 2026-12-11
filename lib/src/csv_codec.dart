@@ -38,6 +38,7 @@ class Csv {
   /// [addBom]: Whether to add a UTF-8 BOM when encoding (default: false).
   /// [autoDetect]: Whether to auto-detect the delimiter when decoding (default: true).
   /// [skipEmptyLines]: Whether to skip empty lines when decoding (default: true).
+  /// [skipEmptyLinesGreedy]: Whether to skip all rows without content, e.g. `,,` (default: false).
   /// [parseHeaders]: Whether to treat the first row as headers and return [CsvRow] objects (default: false).
   /// [encoderTransform]: A function to transform fields before encoding.
   /// [decoderTransform]: A function to transform fields after decoding.
@@ -51,6 +52,7 @@ class Csv {
     bool addBom = false,
     bool autoDetect = true,
     bool skipEmptyLines = true,
+    bool skipEmptyLinesGreedy = false,
     bool parseHeaders = false,
     dynamic Function(dynamic field, int index, String? header)? encoderTransform,
     dynamic Function(dynamic field, int index, String? header)? decoderTransform,
@@ -69,6 +71,7 @@ class Csv {
           quoteCharacter: quoteCharacter,
           escapeCharacter: escapeCharacter,
           skipEmptyLines: skipEmptyLines,
+          skipEmptyLinesGreedy: skipEmptyLinesGreedy,
           parseHeaders: parseHeaders,
           fieldTransform: decoderTransform,
           dynamicTyping: dynamicTyping,
@@ -127,6 +130,7 @@ class Csv {
       quoteCharacter: _decoder.quoteCharacter,
       escapeCharacter: _decoder.escapeCharacter,
       skipEmptyLines: _decoder.skipEmptyLines,
+      skipEmptyLinesGreedy: _decoder.skipEmptyLinesGreedy,
       fieldTransform: _decoder.fieldTransform,
       parseHeaders: true,
       dynamicTyping: _decoder.dynamicTyping,

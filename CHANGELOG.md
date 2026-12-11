@@ -1,3 +1,9 @@
+# 8.1.0
+- `skipEmptyLines` no longer drops records made entirely of empty fields: only truly empty lines are skipped, while delimiter-only lines such as `,` or `,,` are kept as rows of empty fields (matching PapaParse's `skipEmptyLines: true`) (#84). (Thanks https://github.com/amalsaidov)
+  **Behavior change:** if your input contains delimiter-only rows (common in spreadsheet exports) that you relied on being dropped, use the new `skipEmptyLinesGreedy` option.
+- Add `skipEmptyLinesGreedy` to `CsvDecoder` and `Csv` (PapaParse's `skipEmptyLines: 'greedy'`): skips every row whose fields are all empty or whitespace-only, quoted or not.
+- Decide whether a line is empty from the raw field values instead of the `fieldTransform`/`decoderTransform` result. A transform that maps `''` to e.g. `null` no longer prevents blank lines from being skipped, and skipped rows are no longer passed to the transform.
+
 # 8.0.2
 - Fix custom `escapeCharacter` handling when encoding and decoding embedded or trailing escape characters (e.g., `\\` when `escapeCharacter: r'\'`).
 - Defer trailing quotes at non-final chunk boundaries when `escapeCharacter != quoteCharacter` instead of treating chunk ends as EOF, and avoid splitting chunks that end on a complete multi-character delimiter (e.g., `a::`).

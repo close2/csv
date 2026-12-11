@@ -23,7 +23,20 @@ class CsvDecoder extends StreamTransformerBase<String, List<dynamic>> {
   final String? escapeCharacter;
 
   /// Whether to skip empty lines.
+  ///
+  /// Only lines without any content are skipped: a blank line decodes to a
+  /// single empty field and is dropped. Lines that contain delimiters (e.g.
+  /// `,,`) or a quoted empty field (`""`) are records and are kept.
+  /// See [skipEmptyLinesGreedy] to also drop those.
   final bool skipEmptyLines;
+
+  /// Whether to skip every row that has no content (PapaParse's `'greedy'`).
+  ///
+  /// When true, any row whose fields are all empty or whitespace-only is
+  /// skipped, including delimiter-only lines such as `,,` (often produced by
+  /// spreadsheet exports) and quoted empty fields such as `"",""`.
+  /// Takes precedence over [skipEmptyLines]. Defaults to false.
+  final bool skipEmptyLinesGreedy;
 
   /// A function that can be used to transform each field after decoding.
   final dynamic Function(dynamic field, int index, String? header)?
@@ -40,12 +53,14 @@ class CsvDecoder extends StreamTransformerBase<String, List<dynamic>> {
   /// [fieldDelimiter] can be null for auto-detection.
   /// [quoteCharacter] defaults to '"'.
   /// [skipEmptyLines] defaults to true.
+  /// [skipEmptyLinesGreedy] defaults to false.
   /// [parseHeaders] defaults to false.
   const CsvDecoder({
     this.fieldDelimiter,
     this.quoteCharacter = '"',
     this.escapeCharacter,
     this.skipEmptyLines = true,
+    this.skipEmptyLinesGreedy = false,
     this.fieldTransform,
     this.parseHeaders = false,
     this.dynamicTyping = false,
@@ -117,6 +132,7 @@ class CsvDecoder extends StreamTransformerBase<String, List<dynamic>> {
       quoteCharacter,
       escapeCharacter,
       skipEmptyLines,
+      skipEmptyLinesGreedy,
       fieldTransform,
       parseHeaders,
       dynamicTyping,
@@ -176,6 +192,7 @@ class _CsvDecoderSink extends StringConversionSink {
   final String _quoteCharacter;
   final String? _escapeCharacter;
   final bool _skipEmptyLines;
+  final bool _skipEmptyLinesGreedy;
   final dynamic Function(dynamic field, int index, String? header)?
   _fieldTransform;
   final bool _parseHeaders;
@@ -198,6 +215,7 @@ class _CsvDecoderSink extends StringConversionSink {
     this._quoteCharacter,
     this._escapeCharacter,
     this._skipEmptyLines,
+    this._skipEmptyLinesGreedy,
     this._fieldTransform,
     this._parseHeaders,
     this._dynamicTyping,
@@ -208,7 +226,6 @@ class _CsvDecoderSink extends StringConversionSink {
     }
   }
 
-  int _fieldIndex = 0;
   List<String>? _indexToHeader;
 
   @override
@@ -431,8 +448,7 @@ class _CsvDecoderSink extends StringConversionSink {
             : chunk.startsWith(delim, i)) {
           // End of a field.
           if (i > anchor) _buffer.write(chunk.substring(anchor, i));
-          _currentRow.add(_transform(_buffer.toString()));
-          _fieldIndex++;
+          _currentRow.add(_buffer.toString());
           _fieldWasQuoted = false;
           _buffer.clear();
           if (delimCode == null) i += delim.length - 1;
@@ -440,8 +456,7 @@ class _CsvDecoderSink extends StringConversionSink {
         } else if (charCode == crCode || charCode == nlCode) {
           // Handle \r or \r\n line endings.
           if (i > anchor) _buffer.write(chunk.substring(anchor, i));
-          _currentRow.add(_transform(_buffer.toString()));
-          _fieldIndex++;
+          _currentRow.add(_buffer.toString());
           _fieldWasQuoted = false;
           _buffer.clear();
           _finalizeRow();
@@ -521,32 +536,47 @@ class _CsvDecoderSink extends StringConversionSink {
   /// Finalizes the current row, emits it to the output sink, and resets state.
   /// Handles header parsing and [CsvRow] conversion if enabled.
   void _finalizeRow() {
-    // An "empty line" is a line with no content, which decodes to a single
-    // empty field (e.g. a blank line between records). A line that contains
-    // one or more delimiters (e.g. `,` or `,,`) decodes to several empty
-    // fields and is a real record, so it must not be skipped.
-    final isEmptyLine = _currentRow.length == 1 && _currentRow.first == '';
-    if (!_skipEmptyLines || _rowHasQuotedField || !isEmptyLine) {
+    // [_currentRow] holds the raw field strings here. They are transformed
+    // only for rows that are emitted, so skipped rows never reach
+    // [_fieldTransform] and a transform cannot change what counts as empty.
+    if (!_isSkippedEmptyLine()) {
+      final row = _currentRow;
+      if (_dynamicTyping || _fieldTransform != null) {
+        for (var i = 0; i < row.length; i++) {
+          row[i] = _transform(row[i] as String, i);
+        }
+      }
       if (_parseHeaders && _headers == null) {
         // First row is the header row.
-        _headers = {
-          for (var i = 0; i < _currentRow.length; i++)
-            _currentRow[i].toString(): i,
-        };
-        _indexToHeader = _currentRow.map((e) => e.toString()).toList();
+        _headers = {for (var i = 0; i < row.length; i++) row[i].toString(): i};
+        _indexToHeader = row.map((e) => e.toString()).toList();
       } else {
-        final rowToAdd = _headers != null
-            ? CsvRow(_currentRow, _headers!)
-            : _currentRow;
+        final rowToAdd = _headers != null ? CsvRow(row, _headers!) : row;
         _outSink.add(rowToAdd);
       }
     }
     _currentRow = [];
-    _fieldIndex = 0;
     _rowHasQuotedField = false;
   }
 
-  dynamic _transform(String field) {
+  /// Whether the current (raw, untransformed) row should be dropped.
+  ///
+  /// - [_skipEmptyLinesGreedy]: drop rows whose fields are all empty or
+  ///   whitespace-only, quoted or not (e.g. `  `, `,,`, `"",""`).
+  /// - [_skipEmptyLines]: drop only truly empty lines, i.e. a single empty,
+  ///   unquoted field. A line containing delimiters (e.g. `,` or `,,`) is a
+  ///   real record of empty fields and is kept, as is a quoted `""`.
+  bool _isSkippedEmptyLine() {
+    if (_skipEmptyLinesGreedy) {
+      return _currentRow.every((e) => (e as String).trim().isEmpty);
+    }
+    return _skipEmptyLines &&
+        !_rowHasQuotedField &&
+        _currentRow.length == 1 &&
+        _currentRow.first == '';
+  }
+
+  dynamic _transform(String field, int index) {
     dynamic value = field;
     if (_dynamicTyping) {
       if (field == 'true') {
@@ -571,9 +601,9 @@ class _CsvDecoderSink extends StringConversionSink {
     if (transform == null) return value;
 
     // Safely gets the header or null if index is out of bounds or list is null
-    final header = _indexToHeader?.elementAtOrNull(_fieldIndex);
+    final header = _indexToHeader?.elementAtOrNull(index);
 
-    return transform(value, _fieldIndex, header);
+    return transform(value, index, header);
   }
 
   @override
@@ -607,8 +637,7 @@ class _CsvDecoderSink extends StringConversionSink {
         _currentRow.isNotEmpty ||
         _fieldWasQuoted) {
       if (_currentRow.isNotEmpty || _buffer.isNotEmpty || _fieldWasQuoted) {
-        _currentRow.add(_transform(_buffer.toString()));
-        _fieldIndex++;
+        _currentRow.add(_buffer.toString());
         _fieldWasQuoted = false;
         _finalizeRow();
         _buffer.clear();
@@ -717,8 +746,7 @@ class _CsvDecoderSink extends StringConversionSink {
         totalFields += currentRowDelims;
         if (currentRowDelims == 0) {
           isUniform = false;
-        } else if (lastFieldCount != -1 &&
-            currentRowDelims == lastFieldCount) {
+        } else if (lastFieldCount != -1 && currentRowDelims == lastFieldCount) {
           consistencyBonus += 2;
         }
         if (lastFieldCount != -1 && currentRowDelims != lastFieldCount) {
