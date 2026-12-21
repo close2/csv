@@ -118,19 +118,25 @@ class CsvEncoder extends StreamTransformerBase<List<dynamic>, String> {
         buffer.write(fieldDelimiter);
       }
       final String? header = isCsvRow ? row.getHeaderName(j) : null;
-      buffer.write(
-        _encodeFieldUnchecked(
-          row[j],
-          fieldDelimiter,
-          quoteCharacter,
-          escapeCharacter,
-          quoteMode,
-          fieldTransform,
-          j,
-          header,
-          lineDelimiter: lineDelimiter,
-        ),
+      final encoded = _encodeFieldUnchecked(
+        row[j],
+        fieldDelimiter,
+        quoteCharacter,
+        escapeCharacter,
+        quoteMode,
+        fieldTransform,
+        j,
+        header,
+        lineDelimiter: lineDelimiter,
       );
+      // A row with a single empty field would otherwise be written as an
+      // empty line, which decoders skip or cannot tell apart from no record.
+      // Quote it so it reads back as a row with one empty field.
+      if (row.length == 1 && encoded.isEmpty) {
+        buffer.write('$quoteCharacter$quoteCharacter');
+      } else {
+        buffer.write(encoded);
+      }
     }
   }
 
