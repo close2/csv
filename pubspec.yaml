@@ -1,5 +1,5 @@
 name: csv
-version: 8.1.0
+version: 8.1.1
 description: |-
   A high-quality CSV library. Encode and decode CSV strings, with
   stream support (one row per event), auto-detection, and Excel compatibility.

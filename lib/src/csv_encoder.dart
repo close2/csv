@@ -155,6 +155,10 @@ class CsvEncoder extends StreamTransformerBase<List<dynamic>, String> {
   /// - [QuoteMode.strings]: Only [String] types are quoted.
   /// - [QuoteMode.necessary]: Fields are quoted only if they contain delimiters,
   ///   newlines, quotes, or leading/trailing spaces.
+  ///
+  /// A `null` field is always encoded as an empty string. This method does not
+  /// know the row a field belongs to: when encoding whole rows, [convert] and
+  /// [bind] additionally quote an empty field that is the only one in its row.
   static String encodeField(
     dynamic field,
     String fieldDelimiter,

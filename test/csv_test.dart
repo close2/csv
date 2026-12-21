@@ -91,6 +91,49 @@ void main() {
       expect(result, equals('a\r\n""'));
     });
 
+    for (final mode in QuoteMode.values) {
+      test('Single empty or null field round-trips with $mode', () {
+        final codec = Csv(quoteMode: mode);
+        final encoded = codec.encode([
+          [1],
+          [null],
+          [''],
+          [2],
+          [null],
+        ]);
+        final quote = mode == QuoteMode.always ? '"' : '';
+        expect(
+          encoded,
+          equals('${quote}1$quote\r\n""\r\n""\r\n${quote}2$quote\r\n""'),
+        );
+        expect(
+          codec.decode(encoded),
+          equals([
+            ['1'],
+            [''],
+            [''],
+            ['2'],
+            [''],
+          ]),
+        );
+      });
+    }
+
+    test('Single field that encoderTransform makes empty is quoted', () {
+      final codec = Csv(
+        encoderTransform: (field, index, header) =>
+            field == 'n/a' ? null : field,
+      );
+      expect(
+        codec.encode([
+          ['a'],
+          ['n/a'],
+          ['b'],
+        ]),
+        equals('a\r\n""\r\nb'),
+      );
+    });
+
     test('Empty fields in multi-field rows stay unquoted', () {
       expect(
         csv.encode([

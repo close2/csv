@@ -1,3 +1,7 @@
+# 8.1.1
+- Fix rows with a single empty field (`''` or `null`) being lost when encoding and then decoding: such a field is now written as `""` instead of an empty line, in every `QuoteMode` (#87). (Thanks https://github.com/quant-1729)
+  Rows with two or more fields are encoded as before.
+
 # 8.1.0
 - `skipEmptyLines` no longer drops records made entirely of empty fields: only truly empty lines are skipped, while delimiter-only lines such as `,` or `,,` are kept as rows of empty fields (matching PapaParse's `skipEmptyLines: true`) (#84). (Thanks https://github.com/amalsaidov)
   **Behavior change:** if your input contains delimiter-only rows (common in spreadsheet exports) that you relied on being dropped, use the new `skipEmptyLinesGreedy` option.
