@@ -59,6 +59,47 @@ void main() {
       expect(encoded, contains('Header1;Header2'));
       expect(encoded, contains('Value1;"Value;2"'));
     });
+
+    test('Single empty field is quoted so the row is not lost', () {
+      final rows = [
+        ['email'],
+        [''],
+        ['a@example.com'],
+        [null],
+        [''],
+      ];
+      final encoded = csv.encode(rows);
+      expect(encoded, equals('email\r\n""\r\na@example.com\r\n""\r\n""'));
+      expect(
+        csv.decode(encoded),
+        equals([
+          ['email'],
+          [''],
+          ['a@example.com'],
+          [''],
+          [''],
+        ]),
+      );
+    });
+
+    test('Single empty field is quoted when streaming', () async {
+      final input = Stream<List<dynamic>>.fromIterable([
+        ['a'],
+        [''],
+      ]);
+      final result = await input.transform(csv.encoder).join();
+      expect(result, equals('a\r\n""'));
+    });
+
+    test('Empty fields in multi-field rows stay unquoted', () {
+      expect(
+        csv.encode([
+          ['', ''],
+          ['a', ''],
+        ]),
+        equals(',\r\na,'),
+      );
+    });
   });
 
   group('CsvDecoder', () {
