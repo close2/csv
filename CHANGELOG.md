@@ -1,5 +1,12 @@
-# 8.1.2
-- Fix a field ending in the start of a multi-character delimiter (e.g. `b|` with `||`) being split in the wrong place when decoded: `QuoteMode.necessary` now quotes it.
+# 8.2.0
+- Fix a field ending in the start of a multi-character delimiter (e.g. `b|` with `||`) being split in the wrong place when decoded: `QuoteMode.necessary` now quotes it (#89). (Thanks https://github.com/Vermasaiyam)
+- Fix `QuoteMode.strings` producing malformed CSV for non-string fields (e.g. `Uri`, `List`) that contain a delimiter, quote or newline: they are now quoted when necessary (#92).
+- Fix streams losing rows, or never being done, after an exception in a `fieldTransform`: the error now only replaces the affected row and decoding continues. When encoding, an exception in the first row no longer drops the BOM (#91).
+- Fix an extra empty row (with `skipEmptyLines: false`) when a `\r\n` after a quoted field is split between two chunks, and fix `addSlice()` with multi-character delimiters and for a last slice without data (#90).
+- Fix `dynamicTyping` changing header names such as `007` or `1.50` (#93).
+- Fix `asCodec().encoder` throwing when used as a stream transformer, and add `CsvEncoder.startChunkedConversion` (#96).
+- Decode unquoted fields faster, and fix encoding of `CsvRow`s being quadratic in the number of columns (#98).
+- `README.md`: correct the field transformation example and add a section about formula injection (#97).
 
 # 8.1.1
 - Fix rows with a single empty field (`''` or `null`) being lost when encoding and then decoding: such a field is now written as `""` instead of an empty line, in every `QuoteMode` (#87). (Thanks https://github.com/quant-1729)
