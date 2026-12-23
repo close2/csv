@@ -171,6 +171,8 @@ Csv(skipEmptyLines: false).decode(input);      // [[a, b], [], [, ], [c, d]]
 ### Dynamic Typing
 
 Automatically convert values that look like numbers or booleans into their respective Dart types.
+Integers that are too large to be represented exactly (e.g. long identifiers), hexadecimal numbers, `NaN` and `Infinity` remain strings.
+Leading zeros are lost (`007` becomes `7`), so do not enable it for data with zip codes or similar identifiers.
 
 > [!NOTE]
 > Enabling `dynamicTyping` adds a small performance overhead (approx. 15% in benchmarks). For maximum performance on large files where you know the schema, using a manual `decoderTransform` or processing rows after decoding is faster.

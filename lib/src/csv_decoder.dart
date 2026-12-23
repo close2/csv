@@ -49,6 +49,11 @@ class CsvDecoder extends StreamTransformerBase<String, List<dynamic>> {
   final bool parseHeaders;
 
   /// Whether to automatically parse numbers and booleans.
+  ///
+  /// Fields are converted only if they are exactly `true` or `false`, or a
+  /// finite decimal number. Integers that are too large to be represented
+  /// exactly, hexadecimal numbers, `NaN` and `Infinity` remain strings.
+  /// Leading zeros are not preserved: `007` becomes `7`.
   final bool dynamicTyping;
 
   /// Creates a [CsvDecoder].
@@ -635,16 +640,7 @@ class _CsvDecoderSink extends StringConversionSink {
       } else if (field == 'false') {
         value = false;
       } else {
-        // Try parsing numbers
-        final asInt = int.tryParse(field);
-        if (asInt != null) {
-          value = asInt;
-        } else {
-          final asDouble = double.tryParse(field);
-          if (asDouble != null) {
-            value = asDouble;
-          }
-        }
+        value = _tryParseNumber(field) ?? field;
       }
     }
 
@@ -656,6 +652,34 @@ class _CsvDecoderSink extends StringConversionSink {
 
     return transform(value, index, header);
   }
+
+  /// Parses decimal numbers, or returns null if [field] is not one or cannot
+  /// be represented without losing digits.
+  static num? _tryParseNumber(String field) {
+    // Fast path: most text starts with a letter, which no number does.
+    if (field.isEmpty) return null;
+    final first = field.codeUnitAt(0) | 0x20; // ASCII lower case
+    if (first >= 0x61 && first <= 0x7a) return null;
+
+    // An explicit radix rejects hexadecimal literals such as `0x1F`.
+    final asInt = int.tryParse(field, radix: 10);
+    if (asInt != null) {
+      // When compiled to JavaScript, integers are exact only up to 2^53 - 1.
+      const intsAreDoubles = identical(0, 0.0);
+      const maxSafeInteger = 9007199254740991;
+      if (intsAreDoubles && asInt.abs() > maxSafeInteger) return null;
+      return asInt;
+    }
+
+    final asDouble = double.tryParse(field);
+    // Rejects `-Infinity` and numbers that overflow, such as `1e999`.
+    if (asDouble == null || !asDouble.isFinite) return null;
+    // An integer that does not fit into an int, typically a long identifier.
+    if (!field.contains(_decimalPointOrExponent)) return null;
+    return asDouble;
+  }
+
+  static final _decimalPointOrExponent = RegExp('[.eE]');
 
   @override
   void close() {
