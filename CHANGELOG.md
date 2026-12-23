@@ -1,3 +1,14 @@
+# 9.0.0
+**Breaking changes** (no API was removed or renamed):
+- `dynamicTyping` no longer converts values if that loses information (#94). These now remain strings:
+  - integers that do not fit into an `int`, such as `12345678901234567890` (previously a `double` with lost digits). When compiled to JavaScript, this applies to integers beyond 2^53 - 1.
+  - hexadecimal numbers such as `0x1F`
+  - `NaN`, `Infinity` and numbers that overflow, such as `1e999`
+
+  Parse such values in a `fieldTransform`/`decoderTransform` if you relied on the conversion.
+- `Csv` now uses a custom `fieldDelimiter` such as `::` when decoding, even if `autoDetect` is on (#95). Previously it was ignored in favor of `,`, `;`, tab or `|`, so `Csv` could not decode its own output. With such a delimiter a `sep=` line is now treated as data.
+  Nothing changes if `fieldDelimiter` is `,`, `;`, tab or `|`. To keep detecting the delimiter when decoding, use a separate `Csv()` (or `CsvDecoder()`) without a custom `fieldDelimiter`.
+
 # 8.2.0
 - Fix a field ending in the start of a multi-character delimiter (e.g. `b|` with `||`) being split in the wrong place when decoded: `QuoteMode.necessary` now quotes it (#89). (Thanks https://github.com/Vermasaiyam)
 - Fix `QuoteMode.strings` producing malformed CSV for non-string fields (e.g. `Uri`, `List`) that contain a delimiter, quote or newline: they are now quoted when necessary (#92).
