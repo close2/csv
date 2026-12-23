@@ -11,8 +11,10 @@ enum QuoteMode {
   /// Nulls are written as empty, unquoted fields.
   always,
 
-  /// Only quote fields that are of type [String].
+  /// Always quote fields that are of type [String].
   /// Numbers, booleans, and nulls will remain unquoted (except for a `null`
-  /// that is the only field of its row, see [QuoteMode]).
+  /// that is the only field of its row, see [QuoteMode]) or
+  /// contain special characters, in which case they are quoted as in
+  /// [necessary] mode. The same applies to fields of any other type.
   strings,
 }

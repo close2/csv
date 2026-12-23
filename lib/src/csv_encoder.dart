@@ -152,7 +152,8 @@ class CsvEncoder extends StreamTransformerBase<List<dynamic>, String> {
   ///
   /// This method handles quoting based on the provided [quoteMode]:
   /// - [QuoteMode.always]: Every field is wrapped in quotes.
-  /// - [QuoteMode.strings]: Only [String] types are quoted.
+  /// - [QuoteMode.strings]: Every [String] is quoted, other types only if
+  ///   necessary.
   /// - [QuoteMode.necessary]: Fields are quoted only if they contain delimiters,
   ///   newlines, quotes, or leading/trailing spaces.
   ///
@@ -225,9 +226,12 @@ class CsvEncoder extends StreamTransformerBase<List<dynamic>, String> {
       case QuoteMode.always:
         needsQuotes = true;
         break;
-      case QuoteMode.strings:
-        needsQuotes = field is String;
+      case QuoteMode.strings when field is String:
+        needsQuotes = true;
         break;
+      // Other values can contain special characters too, e.g. a Uri, a List or
+      // a double when the delimiter is '.'.
+      case QuoteMode.strings:
       case QuoteMode.necessary:
         // A field needs quoting if it contains special characters or whitespace.
         needsQuotes =
