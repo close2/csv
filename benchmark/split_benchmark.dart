@@ -43,9 +43,7 @@ void _runDecoder(String input) {
 }
 
 void _runDecoderSplit(String input, int chunkSize) {
-  final outSink = ChunkedConversionSink<List<List<dynamic>>>.withCallback((
-    x,
-  ) {});
+  final outSink = ChunkedConversionSink<List<dynamic>>.withCallback((_) {});
   final inputSink = CsvDecoder().startChunkedConversion(outSink);
   
   for (int i = 0; i < input.length; i += chunkSize) {

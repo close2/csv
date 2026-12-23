@@ -275,15 +275,22 @@ class _CsvDecoderSink extends StringConversionSink {
 
     if (_isFirstChunk) {
       if (_delimiter == null) {
-        _headerBuffer!.write(chunk.substring(start, end));
-
-        final combined = _headerBuffer.toString();
+        // Only copy into the buffer if this chunk is not enough on its own.
+        final headerBuffer = _headerBuffer!;
+        final part = chunk.substring(start, end);
+        final String combined;
+        if (headerBuffer.isEmpty) {
+          combined = part;
+        } else {
+          headerBuffer.write(part);
+          combined = headerBuffer.toString();
+        }
 
         // Count newlines to see if we have enough lines for detection (10 lines).
         // Also have a fallback byte limit (e.g., 2KB) to avoid buffering too much if lines are huge.
         // And ensure we have at least a few chars or a newline for safety.
         int newlineCount = 0;
-        for (int j = 0; j < combined.length; j++) {
+        for (int j = 0; j < combined.length && newlineCount < 10; j++) {
           if (combined.codeUnitAt(j) == 10) newlineCount++;
         }
 
@@ -295,6 +302,7 @@ class _CsvDecoderSink extends StringConversionSink {
             combined.contains('\r');
 
         if (!isLast && (!hasMinimumData || !hasEnoughData)) {
+          if (headerBuffer.isEmpty) headerBuffer.write(part);
           return;
         }
 
@@ -455,10 +463,8 @@ class _CsvDecoderSink extends StringConversionSink {
             ? charCode == delimCode
             : i + delim.length <= end && chunk.startsWith(delim, i)) {
           // End of a field.
-          if (i > anchor) _buffer.write(chunk.substring(anchor, i));
-          _currentRow.add(_buffer.toString());
+          _currentRow.add(_takeField(chunk, anchor, i));
           _fieldWasQuoted = false;
-          _buffer.clear();
           if (delimCode == null) i += delim.length - 1;
           anchor = i + 1;
         } else if (charCode == crCode &&
@@ -472,10 +478,8 @@ class _CsvDecoderSink extends StringConversionSink {
           anchor = end;
         } else if (charCode == crCode || charCode == nlCode) {
           // Handle \r or \r\n line endings.
-          if (i > anchor) _buffer.write(chunk.substring(anchor, i));
-          _currentRow.add(_buffer.toString());
+          _currentRow.add(_takeField(chunk, anchor, i));
           _fieldWasQuoted = false;
-          _buffer.clear();
           _finalizeRow();
           if (i + 1 < end &&
               charCode == crCode &&
@@ -516,6 +520,18 @@ class _CsvDecoderSink extends StringConversionSink {
     }
 
     if (isLast) close();
+  }
+
+  /// Returns the field that ends with `chunk[start, end)` and clears [_buffer].
+  ///
+  /// Most fields lie entirely within one chunk, so the buffer is empty and the
+  /// substring can be used directly instead of being copied through it.
+  String _takeField(String chunk, int start, int end) {
+    if (_buffer.isEmpty) return chunk.substring(start, end);
+    if (end > start) _buffer.write(chunk.substring(start, end));
+    final field = _buffer.toString();
+    _buffer.clear();
+    return field;
   }
 
   /// Checks for a Byte Order Mark (BOM) or an Excel-style `sep=` delimiter hint.

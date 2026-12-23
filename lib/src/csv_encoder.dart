@@ -119,12 +119,20 @@ class CsvEncoder extends StreamTransformerBase<List<dynamic>, String> {
   }
 
   void _writeRow(StringBuffer buffer, List<dynamic> row) {
-    final isCsvRow = row is CsvRow;
+    // Header names are only needed by [fieldTransform]. Invert the header map
+    // once per row, as [CsvRow.getHeaderName] is a linear search.
+    Map<int, String>? headerNames;
+    if (fieldTransform != null && row is CsvRow) {
+      headerNames = {};
+      for (final entry in row.headerMap.entries) {
+        headerNames.putIfAbsent(entry.value, () => entry.key);
+      }
+    }
     for (var j = 0; j < row.length; j++) {
       if (j > 0) {
         buffer.write(fieldDelimiter);
       }
-      final String? header = isCsvRow ? row.getHeaderName(j) : null;
+      final String? header = headerNames?[j];
       final encoded = _encodeFieldUnchecked(
         row[j],
         fieldDelimiter,
