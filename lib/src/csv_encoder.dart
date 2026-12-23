@@ -111,6 +111,13 @@ class CsvEncoder extends StreamTransformerBase<List<dynamic>, String> {
     return buffer.toString();
   }
 
+  /// Creates a chunked conversion sink that writes encoded rows into [sink].
+  ///
+  /// Each row added to the returned sink results in one string fragment.
+  Sink<List<dynamic>> startChunkedConversion(Sink<String> sink) {
+    return _EncoderEventSink(this, _SinkAdapter(sink));
+  }
+
   void _writeRow(StringBuffer buffer, List<dynamic> row) {
     final isCsvRow = row is CsvRow;
     for (var j = 0; j < row.length; j++) {
@@ -297,4 +304,21 @@ class _EncoderEventSink implements EventSink<List<dynamic>> {
   void close() {
     _eventSink.close();
   }
+}
+
+/// Allows [_EncoderEventSink] to write into a plain [Sink].
+class _SinkAdapter implements EventSink<String> {
+  final Sink<String> _sink;
+
+  _SinkAdapter(this._sink);
+
+  @override
+  void add(String event) => _sink.add(event);
+
+  @override
+  void addError(Object error, [StackTrace? stackTrace]) =>
+      Error.throwWithStackTrace(error, stackTrace ?? StackTrace.current);
+
+  @override
+  void close() => _sink.close();
 }
