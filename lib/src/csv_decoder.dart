@@ -45,6 +45,7 @@ class CsvDecoder extends StreamTransformerBase<String, List<dynamic>> {
   fieldTransform;
 
   /// Whether to parse the first row as headers and return [CsvRow]s.
+  /// Header names are not affected by [dynamicTyping].
   final bool parseHeaders;
 
   /// Whether to automatically parse numbers and booleans.
@@ -610,7 +611,9 @@ class _CsvDecoderSink extends StringConversionSink {
 
   dynamic _transform(String field, int index) {
     dynamic value = field;
-    if (_dynamicTyping) {
+    // Header names are not typed: '007' or '1.50' must not become '7' or '1.5'.
+    final isHeaderRow = _parseHeaders && _headers == null;
+    if (_dynamicTyping && !isHeaderRow) {
       if (field == 'true') {
         value = true;
       } else if (field == 'false') {
