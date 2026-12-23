@@ -1,3 +1,6 @@
+# 8.1.2
+- Fix a field ending in the start of a multi-character delimiter (e.g. `b|` with `||`) being split in the wrong place when decoded: `QuoteMode.necessary` now quotes it.
+
 # 8.1.1
 - Fix rows with a single empty field (`''` or `null`) being lost when encoding and then decoding: such a field is now written as `""` instead of an empty line, in every `QuoteMode` (#87). (Thanks https://github.com/quant-1729)
   Rows with two or more fields are encoded as before.
