@@ -7,16 +7,47 @@ on:
   pull_request:
     branches: [ master ]
 
+# The jobs only read the repository.
+permissions:
+  contents: read
+
 jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dart-lang/setup-dart@cee4e449d4fea02e63936d7de06aebedcd436e91 # v1.9.0
+
+      - name: Install dependencies
+        run: dart pub get
+
+      - name: Analyze
+        run: dart analyze --fatal-infos
+
+      - name: Run tests compiled to JavaScript
+        run: dart test -p node
+
   test:
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     strategy:
+      # A failure on one SDK or OS should not hide the results of the others.
+      fail-fast: false
       matrix:
         os: [ ubuntu-latest, macos-latest, windows-latest ]
         sdk: [ stable, dev ]
+        include:
+          # The lower bound of the SDK constraint in pubspec.yaml.
+          - os: ubuntu-latest
+            sdk: 3.10.1
     steps:
-      - uses: actions/checkout@v2
-      - uses: dart-lang/setup-dart@v1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dart-lang/setup-dart@cee4e449d4fea02e63936d7de06aebedcd436e91 # v1.9.0
         with:
           sdk: ${{ matrix.sdk }}
 
