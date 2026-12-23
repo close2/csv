@@ -321,18 +321,10 @@ class _CsvDecoderSink extends StringConversionSink {
       }
     }
 
-    // Check for split CRLF (Normal State only)
-    // If chunk ends with \r, defer it to check if next chunk starts with \n
-    if (_deferredCharacter == null &&
-        !isLast &&
-        !_inQuotes &&
-        end > start &&
-        chunk.codeUnitAt(end - 1) == 13) {
-      _deferredCharacter = '\r';
-      end--;
+    if (end <= start) {
+      if (isLast) close();
+      return;
     }
-
-    if (end <= start) return;
 
     final actualEscapeChar = _escapeCharacter ?? _quoteCharacter;
     final delim = _delimiter!;
@@ -421,7 +413,8 @@ class _CsvDecoderSink extends StringConversionSink {
                 }
               }
 
-              if (chunk.startsWith(delim, i + 1) ||
+              if ((i + 1 + delim.length <= end &&
+                      chunk.startsWith(delim, i + 1)) ||
                   chunk.startsWith('\n', i + 1) ||
                   chunk.startsWith('\r', i + 1)) {
                 isClosingQuote = true;
@@ -445,7 +438,7 @@ class _CsvDecoderSink extends StringConversionSink {
           anchor = i + 1;
         } else if (delimCode != null
             ? charCode == delimCode
-            : chunk.startsWith(delim, i)) {
+            : i + delim.length <= end && chunk.startsWith(delim, i)) {
           // End of a field.
           if (i > anchor) _buffer.write(chunk.substring(anchor, i));
           _currentRow.add(_buffer.toString());
@@ -453,6 +446,15 @@ class _CsvDecoderSink extends StringConversionSink {
           _buffer.clear();
           if (delimCode == null) i += delim.length - 1;
           anchor = i + 1;
+        } else if (charCode == crCode &&
+            i + 1 == end &&
+            !isLast &&
+            _deferredCharacter == null) {
+          // The chunk ends with \r. Defer it, as the next chunk may start with
+          // the \n of a split \r\n.
+          if (i > anchor) _buffer.write(chunk.substring(anchor, i));
+          _deferredCharacter = '\r';
+          anchor = end;
         } else if (charCode == crCode || charCode == nlCode) {
           // Handle \r or \r\n line endings.
           if (i > anchor) _buffer.write(chunk.substring(anchor, i));
