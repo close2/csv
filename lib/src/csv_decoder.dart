@@ -6,7 +6,9 @@ import 'csv_row.dart';
 /// into rows of `List<dynamic>`.
 ///
 /// When used as a [StreamTransformer] (e.g., with `Stream.transform()`),
-/// each stream event is a single row (`List<dynamic>`).
+/// each stream event is a single row (`List<dynamic>`). If [fieldTransform]
+/// throws, the error is added to the stream in place of the affected row and
+/// decoding continues with the next row.
 ///
 /// The [convert] method accepts a full CSV string and returns all rows
 /// as a `List<List<dynamic>>`.
@@ -124,7 +126,10 @@ class CsvDecoder extends StreamTransformerBase<String, List<dynamic>> {
     }
   }
 
-  StringConversionSink _createSink(Sink<List<dynamic>> sink) {
+  StringConversionSink _createSink(
+    Sink<List<dynamic>> sink, {
+    void Function(Object error, StackTrace stackTrace)? onTransformError,
+  }) {
     _validateConfiguration();
     return _CsvDecoderSink(
       sink,
@@ -136,6 +141,7 @@ class CsvDecoder extends StreamTransformerBase<String, List<dynamic>> {
       fieldTransform,
       parseHeaders,
       dynamicTyping,
+      onTransformError,
     );
   }
 
@@ -156,7 +162,10 @@ class _DecoderEventSink implements EventSink<String> {
 
   _DecoderEventSink(CsvDecoder decoder, EventSink<List<dynamic>> sink)
       : _eventSink = sink,
-        _chunkedSink = decoder.startChunkedConversion(sink);
+        _chunkedSink = decoder._createSink(
+          sink,
+          onTransformError: sink.addError,
+        );
 
   @override
   void add(String event) {
@@ -198,6 +207,10 @@ class _CsvDecoderSink extends StringConversionSink {
   final bool _parseHeaders;
   final bool _dynamicTyping;
 
+  /// Receives errors thrown by [_fieldTransform]. The affected row is dropped
+  /// and decoding continues. If null, the errors are thrown to the caller.
+  final void Function(Object error, StackTrace stackTrace)? _onTransformError;
+
   String? _delimiter;
   bool _inQuotes = false;
   bool _fieldWasQuoted = false;
@@ -219,6 +232,7 @@ class _CsvDecoderSink extends StringConversionSink {
     this._fieldTransform,
     this._parseHeaders,
     this._dynamicTyping,
+    this._onTransformError,
   ) {
     _delimiter = _presetDelimiter;
     if (_delimiter == null) {
@@ -542,8 +556,20 @@ class _CsvDecoderSink extends StringConversionSink {
     if (!_isSkippedEmptyLine()) {
       final row = _currentRow;
       if (_dynamicTyping || _fieldTransform != null) {
-        for (var i = 0; i < row.length; i++) {
-          row[i] = _transform(row[i] as String, i);
+        try {
+          for (var i = 0; i < row.length; i++) {
+            row[i] = _transform(row[i] as String, i);
+          }
+        } catch (error, stackTrace) {
+          final onTransformError = _onTransformError;
+          if (onTransformError == null) rethrow;
+          onTransformError(error, stackTrace);
+          // Without its header row the remaining input cannot be interpreted:
+          // keep the names (transformed up to the failure) and carry on.
+          if (!_parseHeaders || _headers != null) {
+            _resetRow();
+            return;
+          }
         }
       }
       if (_parseHeaders && _headers == null) {
@@ -555,6 +581,10 @@ class _CsvDecoderSink extends StringConversionSink {
         _outSink.add(rowToAdd);
       }
     }
+    _resetRow();
+  }
+
+  void _resetRow() {
     _currentRow = [];
     _rowHasQuotedField = false;
   }
