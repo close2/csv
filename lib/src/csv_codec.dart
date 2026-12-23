@@ -231,6 +231,24 @@ class _CodecEncoderAdapter extends Converter<List<List<dynamic>>, String> {
 
   @override
   String convert(List<List<dynamic>> input) => _encoder.convert(input);
+
+  @override
+  Sink<List<List<dynamic>>> startChunkedConversion(Sink<String> sink) {
+    return _BatchEncoderSink(_encoder.startChunkedConversion(sink));
+  }
+}
+
+/// Unpacks batches of rows and forwards them row by row to the encoder.
+class _BatchEncoderSink implements Sink<List<List<dynamic>>> {
+  final Sink<List<dynamic>> _rowSink;
+
+  _BatchEncoderSink(this._rowSink);
+
+  @override
+  void add(List<List<dynamic>> batch) => batch.forEach(_rowSink.add);
+
+  @override
+  void close() => _rowSink.close();
 }
 
 /// A [StringConversionSink] wrapper that flushes collected rows after each
