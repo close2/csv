@@ -231,7 +231,10 @@ class CsvEncoder extends StreamTransformerBase<List<dynamic>, String> {
       case QuoteMode.necessary:
         // A field needs quoting if it contains special characters or whitespace.
         needsQuotes =
-            stringValue.contains(fieldDelimiter) ||
+            // Also matches a field ending in the start of a longer delimiter
+            // (`b|` before `||`), which would otherwise be split too early.
+            '$stringValue$fieldDelimiter'.indexOf(fieldDelimiter) <
+                stringValue.length ||
             (lineDelimiter != null && stringValue.contains(lineDelimiter)) ||
             stringValue.contains('\n') ||
             stringValue.contains('\r') ||
