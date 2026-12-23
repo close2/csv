@@ -6,7 +6,9 @@ import 'csv_row.dart';
 /// into rows of `List<dynamic>`.
 ///
 /// When used as a [StreamTransformer] (e.g., with `Stream.transform()`),
-/// each stream event is a single row (`List<dynamic>`).
+/// each stream event is a single row (`List<dynamic>`). If [fieldTransform]
+/// throws, the error is added to the stream in place of the affected row and
+/// decoding continues with the next row.
 ///
 /// The [convert] method accepts a full CSV string and returns all rows
 /// as a `List<List<dynamic>>`.
@@ -43,6 +45,7 @@ class CsvDecoder extends StreamTransformerBase<String, List<dynamic>> {
   fieldTransform;
 
   /// Whether to parse the first row as headers and return [CsvRow]s.
+  /// Header names are not affected by [dynamicTyping].
   final bool parseHeaders;
 
   /// Whether to automatically parse numbers and booleans.
@@ -124,7 +127,10 @@ class CsvDecoder extends StreamTransformerBase<String, List<dynamic>> {
     }
   }
 
-  StringConversionSink _createSink(Sink<List<dynamic>> sink) {
+  StringConversionSink _createSink(
+    Sink<List<dynamic>> sink, {
+    void Function(Object error, StackTrace stackTrace)? onTransformError,
+  }) {
     _validateConfiguration();
     return _CsvDecoderSink(
       sink,
@@ -136,6 +142,7 @@ class CsvDecoder extends StreamTransformerBase<String, List<dynamic>> {
       fieldTransform,
       parseHeaders,
       dynamicTyping,
+      onTransformError,
     );
   }
 
@@ -156,7 +163,10 @@ class _DecoderEventSink implements EventSink<String> {
 
   _DecoderEventSink(CsvDecoder decoder, EventSink<List<dynamic>> sink)
       : _eventSink = sink,
-        _chunkedSink = decoder.startChunkedConversion(sink);
+        _chunkedSink = decoder._createSink(
+          sink,
+          onTransformError: sink.addError,
+        );
 
   @override
   void add(String event) {
@@ -198,6 +208,10 @@ class _CsvDecoderSink extends StringConversionSink {
   final bool _parseHeaders;
   final bool _dynamicTyping;
 
+  /// Receives errors thrown by [_fieldTransform]. The affected row is dropped
+  /// and decoding continues. If null, the errors are thrown to the caller.
+  final void Function(Object error, StackTrace stackTrace)? _onTransformError;
+
   String? _delimiter;
   bool _inQuotes = false;
   bool _fieldWasQuoted = false;
@@ -219,6 +233,7 @@ class _CsvDecoderSink extends StringConversionSink {
     this._fieldTransform,
     this._parseHeaders,
     this._dynamicTyping,
+    this._onTransformError,
   ) {
     _delimiter = _presetDelimiter;
     if (_delimiter == null) {
@@ -260,15 +275,22 @@ class _CsvDecoderSink extends StringConversionSink {
 
     if (_isFirstChunk) {
       if (_delimiter == null) {
-        _headerBuffer!.write(chunk.substring(start, end));
-
-        final combined = _headerBuffer.toString();
+        // Only copy into the buffer if this chunk is not enough on its own.
+        final headerBuffer = _headerBuffer!;
+        final part = chunk.substring(start, end);
+        final String combined;
+        if (headerBuffer.isEmpty) {
+          combined = part;
+        } else {
+          headerBuffer.write(part);
+          combined = headerBuffer.toString();
+        }
 
         // Count newlines to see if we have enough lines for detection (10 lines).
         // Also have a fallback byte limit (e.g., 2KB) to avoid buffering too much if lines are huge.
         // And ensure we have at least a few chars or a newline for safety.
         int newlineCount = 0;
-        for (int j = 0; j < combined.length; j++) {
+        for (int j = 0; j < combined.length && newlineCount < 10; j++) {
           if (combined.codeUnitAt(j) == 10) newlineCount++;
         }
 
@@ -280,6 +302,7 @@ class _CsvDecoderSink extends StringConversionSink {
             combined.contains('\r');
 
         if (!isLast && (!hasMinimumData || !hasEnoughData)) {
+          if (headerBuffer.isEmpty) headerBuffer.write(part);
           return;
         }
 
@@ -321,18 +344,10 @@ class _CsvDecoderSink extends StringConversionSink {
       }
     }
 
-    // Check for split CRLF (Normal State only)
-    // If chunk ends with \r, defer it to check if next chunk starts with \n
-    if (_deferredCharacter == null &&
-        !isLast &&
-        !_inQuotes &&
-        end > start &&
-        chunk.codeUnitAt(end - 1) == 13) {
-      _deferredCharacter = '\r';
-      end--;
+    if (end <= start) {
+      if (isLast) close();
+      return;
     }
-
-    if (end <= start) return;
 
     final actualEscapeChar = _escapeCharacter ?? _quoteCharacter;
     final delim = _delimiter!;
@@ -421,7 +436,8 @@ class _CsvDecoderSink extends StringConversionSink {
                 }
               }
 
-              if (chunk.startsWith(delim, i + 1) ||
+              if ((i + 1 + delim.length <= end &&
+                      chunk.startsWith(delim, i + 1)) ||
                   chunk.startsWith('\n', i + 1) ||
                   chunk.startsWith('\r', i + 1)) {
                 isClosingQuote = true;
@@ -445,20 +461,25 @@ class _CsvDecoderSink extends StringConversionSink {
           anchor = i + 1;
         } else if (delimCode != null
             ? charCode == delimCode
-            : chunk.startsWith(delim, i)) {
+            : i + delim.length <= end && chunk.startsWith(delim, i)) {
           // End of a field.
-          if (i > anchor) _buffer.write(chunk.substring(anchor, i));
-          _currentRow.add(_buffer.toString());
+          _currentRow.add(_takeField(chunk, anchor, i));
           _fieldWasQuoted = false;
-          _buffer.clear();
           if (delimCode == null) i += delim.length - 1;
           anchor = i + 1;
+        } else if (charCode == crCode &&
+            i + 1 == end &&
+            !isLast &&
+            _deferredCharacter == null) {
+          // The chunk ends with \r. Defer it, as the next chunk may start with
+          // the \n of a split \r\n.
+          if (i > anchor) _buffer.write(chunk.substring(anchor, i));
+          _deferredCharacter = '\r';
+          anchor = end;
         } else if (charCode == crCode || charCode == nlCode) {
           // Handle \r or \r\n line endings.
-          if (i > anchor) _buffer.write(chunk.substring(anchor, i));
-          _currentRow.add(_buffer.toString());
+          _currentRow.add(_takeField(chunk, anchor, i));
           _fieldWasQuoted = false;
-          _buffer.clear();
           _finalizeRow();
           if (i + 1 < end &&
               charCode == crCode &&
@@ -499,6 +520,18 @@ class _CsvDecoderSink extends StringConversionSink {
     }
 
     if (isLast) close();
+  }
+
+  /// Returns the field that ends with `chunk[start, end)` and clears [_buffer].
+  ///
+  /// Most fields lie entirely within one chunk, so the buffer is empty and the
+  /// substring can be used directly instead of being copied through it.
+  String _takeField(String chunk, int start, int end) {
+    if (_buffer.isEmpty) return chunk.substring(start, end);
+    if (end > start) _buffer.write(chunk.substring(start, end));
+    final field = _buffer.toString();
+    _buffer.clear();
+    return field;
   }
 
   /// Checks for a Byte Order Mark (BOM) or an Excel-style `sep=` delimiter hint.
@@ -542,8 +575,20 @@ class _CsvDecoderSink extends StringConversionSink {
     if (!_isSkippedEmptyLine()) {
       final row = _currentRow;
       if (_dynamicTyping || _fieldTransform != null) {
-        for (var i = 0; i < row.length; i++) {
-          row[i] = _transform(row[i] as String, i);
+        try {
+          for (var i = 0; i < row.length; i++) {
+            row[i] = _transform(row[i] as String, i);
+          }
+        } catch (error, stackTrace) {
+          final onTransformError = _onTransformError;
+          if (onTransformError == null) rethrow;
+          onTransformError(error, stackTrace);
+          // Without its header row the remaining input cannot be interpreted:
+          // keep the names (transformed up to the failure) and carry on.
+          if (!_parseHeaders || _headers != null) {
+            _resetRow();
+            return;
+          }
         }
       }
       if (_parseHeaders && _headers == null) {
@@ -555,6 +600,10 @@ class _CsvDecoderSink extends StringConversionSink {
         _outSink.add(rowToAdd);
       }
     }
+    _resetRow();
+  }
+
+  void _resetRow() {
     _currentRow = [];
     _rowHasQuotedField = false;
   }
@@ -578,7 +627,9 @@ class _CsvDecoderSink extends StringConversionSink {
 
   dynamic _transform(String field, int index) {
     dynamic value = field;
-    if (_dynamicTyping) {
+    // Header names are not typed: '007' or '1.50' must not become '7' or '1.5'.
+    final isHeaderRow = _parseHeaders && _headers == null;
+    if (_dynamicTyping && !isHeaderRow) {
       if (field == 'true') {
         value = true;
       } else if (field == 'false') {

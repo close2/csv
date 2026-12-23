@@ -202,8 +202,8 @@ void main() {
     fieldDelimiter: ';',
     parseHeaders: true, // Required if you want 'header' name in the transform
     decoderTransform: (value, index, header) {
-      // Change column 3 (index 2) to uppercase
-      if (index == 2) return value.toUpperCase();
+      // Change the 'City' column to uppercase
+      if (header == 'City') return value.toUpperCase();
       
       // Convert 'Age' column to int
       if (header == 'Age') return int.tryParse(value) ?? value;
@@ -215,10 +215,35 @@ void main() {
   final input = 'Name;City;Age\nAlice;London;30';
   final decoded = customCodec.decode(input);
   
-  print(decoded[0]['Age']);   // 30 (as int)
-  print(decoded[0]['City']);  // LONDON
+  final row = decoded[0] as CsvRow;
+  print(row['Age']);   // 30 (as int)
+  print(row['City']);  // LONDON
 }
 ```
+
+With `parseHeaders`, the header row is passed to `decoderTransform` too, with `header` being `null`. A transform that only looks at the `index` therefore also changes the header names.
+
+### Security: Formula Injection
+
+Spreadsheet applications may evaluate a field that starts with `=`, `+`, `-` or `@` as a formula, even if it is quoted. If you export untrusted data (e.g. user input) that is going to be opened in a spreadsheet application, an attacker can use this to leak data or run commands ([CSV Injection](https://owasp.org/www-community/attacks/CSV_Injection)).
+
+The encoder writes fields unchanged, as the right mitigation depends on the consumer. A common one is to put a `'` in front of such strings:
+
+```dart
+final formulaStart = RegExp(r'^[=+\-@\t\r\n]');
+
+final safeCodec = Csv(
+  encoderTransform: (value, index, header) {
+    if (value == null || value is num || value is bool) return value;
+    final text = value.toString();
+    return text.startsWith(formulaStart) ? "'$text" : text;
+  },
+);
+
+safeCodec.encode([['=1+1', -5]]); // '=1+1,-5
+```
+
+This changes the data: don't use it if the file is going to be read by another program.
 
 ### Automated Delimiter Detection (including sep=;)
 

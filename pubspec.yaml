@@ -1,12 +1,16 @@
 name: csv
-version: 8.1.1
-description: |-
-  A high-quality CSV library. Encode and decode CSV strings, with
-  stream support (one row per event), auto-detection, and Excel compatibility.
-
-  The string must be comma (configurable) separated values.
+version: 8.2.0
+description: >-
+  Encode and decode CSV strings and streams (one row per event), with delimiter
+  auto-detection, header and type parsing, and Excel compatibility.
 homepage: https://github.com/close2/csv
-documentation: https://github.com/close2/csv
+repository: https://github.com/close2/csv
+issue_tracker: https://github.com/close2/csv/issues
+topics:
+  - csv
+  - parser
+  - codec
+  - excel
 
 environment:
   sdk: ^3.10.1

@@ -111,13 +111,28 @@ class CsvEncoder extends StreamTransformerBase<List<dynamic>, String> {
     return buffer.toString();
   }
 
+  /// Creates a chunked conversion sink that writes encoded rows into [sink].
+  ///
+  /// Each row added to the returned sink results in one string fragment.
+  Sink<List<dynamic>> startChunkedConversion(Sink<String> sink) {
+    return _EncoderEventSink(this, _SinkAdapter(sink));
+  }
+
   void _writeRow(StringBuffer buffer, List<dynamic> row) {
-    final isCsvRow = row is CsvRow;
+    // Header names are only needed by [fieldTransform]. Invert the header map
+    // once per row, as [CsvRow.getHeaderName] is a linear search.
+    Map<int, String>? headerNames;
+    if (fieldTransform != null && row is CsvRow) {
+      headerNames = {};
+      for (final entry in row.headerMap.entries) {
+        headerNames.putIfAbsent(entry.value, () => entry.key);
+      }
+    }
     for (var j = 0; j < row.length; j++) {
       if (j > 0) {
         buffer.write(fieldDelimiter);
       }
-      final String? header = isCsvRow ? row.getHeaderName(j) : null;
+      final String? header = headerNames?[j];
       final encoded = _encodeFieldUnchecked(
         row[j],
         fieldDelimiter,
@@ -152,7 +167,8 @@ class CsvEncoder extends StreamTransformerBase<List<dynamic>, String> {
   ///
   /// This method handles quoting based on the provided [quoteMode]:
   /// - [QuoteMode.always]: Every field is wrapped in quotes.
-  /// - [QuoteMode.strings]: Only [String] types are quoted.
+  /// - [QuoteMode.strings]: Every [String] is quoted, other types only if
+  ///   necessary.
   /// - [QuoteMode.necessary]: Fields are quoted only if they contain delimiters,
   ///   newlines, quotes, or leading/trailing spaces.
   ///
@@ -225,13 +241,22 @@ class CsvEncoder extends StreamTransformerBase<List<dynamic>, String> {
       case QuoteMode.always:
         needsQuotes = true;
         break;
-      case QuoteMode.strings:
-        needsQuotes = field is String;
+      case QuoteMode.strings when field is String:
+        needsQuotes = true;
         break;
+      // Other values can contain special characters too, e.g. a Uri, a List or
+      // a double when the delimiter is '.'.
+      case QuoteMode.strings:
       case QuoteMode.necessary:
         // A field needs quoting if it contains special characters or whitespace.
         needsQuotes =
-            stringValue.contains(fieldDelimiter) ||
+            // With a longer delimiter, also match a field ending in the start of
+            // it (`b|` before `||`), which would otherwise be split too early.
+            // The concatenation is too slow to do it for every delimiter.
+            (fieldDelimiter.length == 1
+                ? stringValue.contains(fieldDelimiter)
+                : '$stringValue$fieldDelimiter'.indexOf(fieldDelimiter) <
+                      stringValue.length) ||
             (lineDelimiter != null && stringValue.contains(lineDelimiter)) ||
             stringValue.contains('\n') ||
             stringValue.contains('\r') ||
@@ -280,11 +305,12 @@ class _EncoderEventSink implements EventSink<List<dynamic>> {
       if (_encoder.addBom) {
         buffer.write('\ufeff');
       }
-      _isFirstRow = false;
     } else {
       buffer.write(_encoder.lineDelimiter);
     }
     _encoder._writeRow(buffer, row);
+    // Only now, as a fieldTransform may throw and nothing is written then.
+    _isFirstRow = false;
     _eventSink.add(buffer.toString());
   }
 
@@ -297,4 +323,21 @@ class _EncoderEventSink implements EventSink<List<dynamic>> {
   void close() {
     _eventSink.close();
   }
+}
+
+/// Allows [_EncoderEventSink] to write into a plain [Sink].
+class _SinkAdapter implements EventSink<String> {
+  final Sink<String> _sink;
+
+  _SinkAdapter(this._sink);
+
+  @override
+  void add(String event) => _sink.add(event);
+
+  @override
+  void addError(Object error, [StackTrace? stackTrace]) =>
+      Error.throwWithStackTrace(error, stackTrace ?? StackTrace.current);
+
+  @override
+  void close() => _sink.close();
 }
