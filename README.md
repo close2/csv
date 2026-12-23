@@ -229,6 +229,14 @@ final decoded = csv.decode('sep=;\r\nA;B;C');
 // Result: [['A', 'B', 'C']]
 ```
 
+Detection also runs if you pass one of these delimiters as `fieldDelimiter`, so a file whose fields contain many commas may be split at the commas. If you know the delimiter, turn detection off:
+
+```dart
+final codec = Csv(fieldDelimiter: ';', autoDetect: false);
+```
+
+Any other `fieldDelimiter` (e.g. `::`) cannot be detected and is always used as is. In that case a `sep=` line is treated as data.
+
 ### Map-like Row Access
 
 If you want to access values by their header names, you can use either `decodeWithHeaders()` or the `parseHeaders` option on the codec. Both return `CsvRow` objects which behave like both a `List` and a `Map`.

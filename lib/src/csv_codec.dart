@@ -37,6 +37,10 @@ class Csv {
   /// [quoteMode]: Defines when fields should be quoted (default: [QuoteMode.necessary]).
   /// [addBom]: Whether to add a UTF-8 BOM when encoding (default: false).
   /// [autoDetect]: Whether to auto-detect the delimiter when decoding (default: true).
+  /// Detection chooses between `,`, `;`, tab and `|` based on the input, even if
+  /// [fieldDelimiter] is one of them; pass `false` to always decode with
+  /// [fieldDelimiter]. Any other [fieldDelimiter] cannot be detected and is
+  /// always used as is.
   /// [skipEmptyLines]: Whether to skip empty lines when decoding (default: true).
   /// [skipEmptyLinesGreedy]: Whether to skip all rows without content, e.g. `,,` (default: false).
   /// [parseHeaders]: Whether to treat the first row as headers and return [CsvRow] objects (default: false).
@@ -67,7 +71,9 @@ class Csv {
           fieldTransform: encoderTransform,
         ),
         _decoder = CsvDecoder(
-          fieldDelimiter: autoDetect ? null : fieldDelimiter,
+          fieldDelimiter: autoDetect && _isDetectable(fieldDelimiter)
+              ? null
+              : fieldDelimiter,
           quoteCharacter: quoteCharacter,
           escapeCharacter: escapeCharacter,
           skipEmptyLines: skipEmptyLines,
@@ -91,6 +97,10 @@ class Csv {
       );
     }
   }
+
+  /// Whether [CsvDecoder] considers [delimiter] during auto-detection.
+  static bool _isDetectable(String delimiter) =>
+      const [',', ';', '\t', '|'].contains(delimiter);
 
   /// Creates a [Csv] instance configured for Excel.
   ///
