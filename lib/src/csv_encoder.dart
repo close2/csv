@@ -286,11 +286,12 @@ class _EncoderEventSink implements EventSink<List<dynamic>> {
       if (_encoder.addBom) {
         buffer.write('\ufeff');
       }
-      _isFirstRow = false;
     } else {
       buffer.write(_encoder.lineDelimiter);
     }
     _encoder._writeRow(buffer, row);
+    // Only now, as a fieldTransform may throw and nothing is written then.
+    _isFirstRow = false;
     _eventSink.add(buffer.toString());
   }
 
