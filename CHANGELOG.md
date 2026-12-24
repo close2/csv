@@ -1,3 +1,8 @@
+# 9.0.1
+- Reject a `fieldDelimiter` that is equal to the `quoteCharacter` or the `lineDelimiter` with an `ArgumentError` instead of silently returning wrong rows when decoding the output (#103).
+- Fix delimiter auto-detection choosing the `quoteCharacter` as delimiter, e.g. with `quoteCharacter: '|'`. A `sep=` line naming the `quoteCharacter` is now treated as data (#103).
+- Format the code with `dart format` and check it in CI (#102).
+
 # 9.0.0
 **Breaking changes** (no API was removed or renamed):
 - `dynamicTyping` no longer converts values if that loses information (#94). These now remain strings:
