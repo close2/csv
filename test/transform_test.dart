@@ -1,4 +1,3 @@
-
 import 'package:csv/csv.dart';
 import 'package:test/test.dart';
 
@@ -14,10 +13,13 @@ void main() {
         },
       );
       final result = decoder.convert(input);
-      expect(result, equals([
-        ['a', 'x-b', 'c'],
-        ['1', 'x-2', '3']
-      ]));
+      expect(
+        result,
+        equals([
+          ['a', 'x-b', 'c'],
+          ['1', 'x-2', '3'],
+        ]),
+      );
     });
 
     test('Transform by header name', () {
@@ -39,7 +41,10 @@ void main() {
 
   group('Enhanced Transform Tests - Encoder', () {
     test('Transform by index', () {
-      final input = [['a', 'b'], [1, 2]];
+      final input = [
+        ['a', 'b'],
+        [1, 2],
+      ];
       final encoder = CsvEncoder(
         fieldTransform: (value, index, header) {
           if (index == 0) return 'col0-$value';

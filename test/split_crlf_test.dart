@@ -7,28 +7,45 @@ void main() {
       final output = <List<dynamic>>[];
       final outSink = _CollectorSink(output);
 
-      final decoderSink = CsvDecoder(fieldDelimiter: ',').startChunkedConversion(outSink);
+      final decoderSink = CsvDecoder(
+        fieldDelimiter: ',',
+      ).startChunkedConversion(outSink);
 
       // Split 'a\r\nb' into 'a\r' and '\nb'
       decoderSink.add('a\r');
       decoderSink.add('\nb');
       decoderSink.close();
 
-      expect(output, equals([['a'], ['b']]));
+      expect(
+        output,
+        equals([
+          ['a'],
+          ['b'],
+        ]),
+      );
     });
 
     test('Split CRLF with skipEmptyLines: false', () {
       final output = <List<dynamic>>[];
       final outSink = _CollectorSink(output);
 
-      final decoderSink = CsvDecoder(fieldDelimiter: ',', skipEmptyLines: false).startChunkedConversion(outSink);
+      final decoderSink = CsvDecoder(
+        fieldDelimiter: ',',
+        skipEmptyLines: false,
+      ).startChunkedConversion(outSink);
 
       // Split 'a\r\nb' into 'a\r' and '\nb'
       decoderSink.add('a\r');
       decoderSink.add('\nb');
       decoderSink.close();
 
-      expect(output, equals([['a'], ['b']]));
+      expect(
+        output,
+        equals([
+          ['a'],
+          ['b'],
+        ]),
+      );
     });
   });
 }

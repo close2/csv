@@ -5,7 +5,12 @@ void main() {
   group('Multi-character delimiter', () {
     test('Basic multi-char delimiter', () {
       final decoder = CsvDecoder(fieldDelimiter: '::');
-      expect(decoder.convert('a::b::c'), equals([['a', 'b', 'c']]));
+      expect(
+        decoder.convert('a::b::c'),
+        equals([
+          ['a', 'b', 'c'],
+        ]),
+      );
     });
 
     test('Split multi-char delimiter', () {
@@ -13,15 +18,21 @@ void main() {
       final outSink = _CollectorSink(output);
 
       // Delimiter is '::'
-      final decoderSink = CsvDecoder(fieldDelimiter: '::')
-          .startChunkedConversion(outSink);
+      final decoderSink = CsvDecoder(
+        fieldDelimiter: '::',
+      ).startChunkedConversion(outSink);
 
       // Split 'a::b' into 'a:' and ':b'
       decoderSink.add('a:');
       decoderSink.add(':b');
       decoderSink.close();
 
-      expect(output, equals([['a', 'b']]));
+      expect(
+        output,
+        equals([
+          ['a', 'b'],
+        ]),
+      );
     });
 
     test('Split multi-char delimiter after quote', () {
@@ -29,8 +40,9 @@ void main() {
       final outSink = _CollectorSink(output);
 
       // Delimiter is '::'
-      final decoderSink = CsvDecoder(fieldDelimiter: '::')
-          .startChunkedConversion(outSink);
+      final decoderSink = CsvDecoder(
+        fieldDelimiter: '::',
+      ).startChunkedConversion(outSink);
 
       // Input: "a"::b
       // Split: "a": and :b
@@ -38,7 +50,12 @@ void main() {
       decoderSink.add(':b');
       decoderSink.close();
 
-      expect(output, equals([['a', 'b']]));
+      expect(
+        output,
+        equals([
+          ['a', 'b'],
+        ]),
+      );
     });
   });
 }
