@@ -1,5 +1,5 @@
 name: csv
-version: 9.0.0
+version: 9.0.1
 description: >-
   Encode and decode CSV strings and streams (one row per event), with delimiter
   auto-detection, header and type parsing, and Excel compatibility.
