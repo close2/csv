@@ -2,6 +2,17 @@
 
 A high-quality, best-practice CSV library for Dart, inspired by PapaParse but built with Dart idioms in mind.
 
+## Upgrading from Version 8
+Version 9 does not remove or rename anything, but decodes some input differently:
+
+- With `dynamicTyping`, integers too large for an `int`, hexadecimal numbers,
+  `NaN` and `Infinity` remain strings.
+- `Csv(fieldDelimiter: '::')` uses its delimiter for decoding, too. Previously
+  any delimiter other than `,`, `;`, tab and `|` was ignored unless `autoDetect`
+  was `false`.
+
+See the [changelog](CHANGELOG.md) for details.
+
 ## Upgrading from Version 7
 Version 8 fixes an issue where using `csv.decoder` as a stream transformer
 produced an extra layer of nesting ([#77](https://github.com/close2/csv/issues/77)).
@@ -171,6 +182,8 @@ Csv(skipEmptyLines: false).decode(input);      // [[a, b], [], [, ], [c, d]]
 ### Dynamic Typing
 
 Automatically convert values that look like numbers or booleans into their respective Dart types.
+Integers that are too large to be represented exactly (e.g. long identifiers), hexadecimal numbers, `NaN` and `Infinity` remain strings.
+Leading zeros are lost (`007` becomes `7`), so do not enable it for data with zip codes or similar identifiers.
 
 > [!NOTE]
 > Enabling `dynamicTyping` adds a small performance overhead (approx. 15% in benchmarks). For maximum performance on large files where you know the schema, using a manual `decoderTransform` or processing rows after decoding is faster.
@@ -253,6 +266,14 @@ The library automatically detects common delimiters (`,`, `;`, `\t`, `|`). It al
 final decoded = csv.decode('sep=;\r\nA;B;C');
 // Result: [['A', 'B', 'C']]
 ```
+
+Detection also runs if you pass one of these delimiters as `fieldDelimiter`, so a file whose fields contain many commas may be split at the commas. If you know the delimiter, turn detection off:
+
+```dart
+final codec = Csv(fieldDelimiter: ';', autoDetect: false);
+```
+
+Any other `fieldDelimiter` (e.g. `::`) cannot be detected and is always used as is. In that case a `sep=` line is treated as data.
 
 ### Map-like Row Access
 
@@ -350,7 +371,7 @@ Add this to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  csv: ^8.0.0
+  csv: ^9.0.0
 ```
 
 ## The Codec Problem & `asCodec()`
