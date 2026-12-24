@@ -59,16 +59,19 @@ void main() {
         // Use a preset delimiter to avoid auto-detection buffering.
         final csvFixed = Csv(autoDetect: false);
         final codecFixed = csvFixed.asCodec();
-        final inputSink =
-            codecFixed.decoder.startChunkedConversion(outputSink);
+        final inputSink = codecFixed.decoder.startChunkedConversion(outputSink);
         inputSink.add('a,b\r\n');
         inputSink.add('c,d\r\n');
         inputSink.close();
 
         // Each chunk should produce its own batch.
         expect(batches.length, 2);
-        expect(batches[0], [['a', 'b']]);
-        expect(batches[1], [['c', 'd']]);
+        expect(batches[0], [
+          ['a', 'b'],
+        ]);
+        expect(batches[1], [
+          ['c', 'd'],
+        ]);
       });
 
       test('10 rows in one chunk produce one batch of 10', () {
@@ -77,11 +80,9 @@ void main() {
 
         final csvFixed = Csv(autoDetect: false);
         final codecFixed = csvFixed.asCodec();
-        final inputSink =
-            codecFixed.decoder.startChunkedConversion(outputSink);
+        final inputSink = codecFixed.decoder.startChunkedConversion(outputSink);
 
-        final rows =
-            '${List.generate(10, (i) => '$i,row$i').join('\r\n')}\r\n';
+        final rows = '${List.generate(10, (i) => '$i,row$i').join('\r\n')}\r\n';
         inputSink.add(rows);
         inputSink.close();
 
@@ -143,8 +144,7 @@ void main() {
 
         final csvFixed = Csv(autoDetect: false);
         final codecFixed = csvFixed.asCodec();
-        final inputSink =
-            codecFixed.decoder.startChunkedConversion(outputSink);
+        final inputSink = codecFixed.decoder.startChunkedConversion(outputSink);
 
         // \r\n split: first chunk ends with \r, second starts with \n
         inputSink.add('a,b\r');
@@ -164,8 +164,7 @@ void main() {
 
         final csvFixed = Csv(autoDetect: false);
         final codecFixed = csvFixed.asCodec();
-        final inputSink =
-            codecFixed.decoder.startChunkedConversion(outputSink);
+        final inputSink = codecFixed.decoder.startChunkedConversion(outputSink);
 
         // The "" escape is split: first chunk has the first ", second has "
         inputSink.add('a,"b"');
@@ -184,8 +183,7 @@ void main() {
 
         final csvFixed = Csv(autoDetect: false);
         final codecFixed = csvFixed.asCodec();
-        final inputSink =
-            codecFixed.decoder.startChunkedConversion(outputSink);
+        final inputSink = codecFixed.decoder.startChunkedConversion(outputSink);
 
         inputSink.add('hel');
         inputSink.add('lo,wor');
@@ -204,8 +202,7 @@ void main() {
 
         final csvFixed = Csv(autoDetect: false);
         final codecFixed = csvFixed.asCodec();
-        final inputSink =
-            codecFixed.decoder.startChunkedConversion(outputSink);
+        final inputSink = codecFixed.decoder.startChunkedConversion(outputSink);
 
         // The quoted field "line1\nline2" is split across chunks
         inputSink.add('a,"line1\n');
@@ -224,8 +221,7 @@ void main() {
 
         final csvFixed = Csv(autoDetect: false);
         final codecFixed = csvFixed.asCodec();
-        final inputSink =
-            codecFixed.decoder.startChunkedConversion(outputSink);
+        final inputSink = codecFixed.decoder.startChunkedConversion(outputSink);
 
         inputSink.add('a,b');
         inputSink.add(',c\r\n');
@@ -243,8 +239,7 @@ void main() {
 
         final csvFixed = Csv(autoDetect: false);
         final codecFixed = csvFixed.asCodec();
-        final inputSink =
-            codecFixed.decoder.startChunkedConversion(outputSink);
+        final inputSink = codecFixed.decoder.startChunkedConversion(outputSink);
 
         // Feed one character at a time
         const input = 'a,b\r\nc,d\r\n';
@@ -275,8 +270,9 @@ void main() {
 
           final csvFixed = Csv(autoDetect: false);
           final codecFixed = csvFixed.asCodec();
-          final inputSink =
-              codecFixed.decoder.startChunkedConversion(outputSink);
+          final inputSink = codecFixed.decoder.startChunkedConversion(
+            outputSink,
+          );
 
           if (chunk1.isNotEmpty) inputSink.add(chunk1);
           if (chunk2.isNotEmpty) inputSink.add(chunk2);
@@ -286,7 +282,8 @@ void main() {
           expect(
             allRows,
             expected,
-            reason: 'Failed when split at index $i.\n'
+            reason:
+                'Failed when split at index $i.\n'
                 'Chunk 1: "$chunk1"\n'
                 'Chunk 2: "$chunk2"',
           );
@@ -309,8 +306,9 @@ void main() {
 
           final csvFixed = Csv(autoDetect: false);
           final codecFixed = csvFixed.asCodec();
-          final inputSink =
-              codecFixed.decoder.startChunkedConversion(outputSink);
+          final inputSink = codecFixed.decoder.startChunkedConversion(
+            outputSink,
+          );
 
           if (chunk1.isNotEmpty) inputSink.add(chunk1);
           if (chunk2.isNotEmpty) inputSink.add(chunk2);
@@ -320,7 +318,8 @@ void main() {
           expect(
             allRows,
             expected,
-            reason: 'Failed when split at index $i.\n'
+            reason:
+                'Failed when split at index $i.\n'
                 'Chunk 1: "$chunk1"\n'
                 'Chunk 2: "$chunk2"',
           );
@@ -333,8 +332,7 @@ void main() {
 
         final csvFixed = Csv(autoDetect: false);
         final codecFixed = csvFixed.asCodec(maxRowsPerBatch: 1);
-        final inputSink =
-            codecFixed.decoder.startChunkedConversion(outputSink);
+        final inputSink = codecFixed.decoder.startChunkedConversion(outputSink);
 
         // Split \r\n across chunks, with maxRowsPerBatch=1
         inputSink.add('a,b\r');
@@ -358,15 +356,22 @@ void main() {
 
         final csvFixed = Csv(autoDetect: false);
         final codecLimited = csvFixed.asCodec(maxRowsPerBatch: 1);
-        final inputSink =
-            codecLimited.decoder.startChunkedConversion(outputSink);
+        final inputSink = codecLimited.decoder.startChunkedConversion(
+          outputSink,
+        );
         inputSink.add('a,b\r\nc,d\r\ne,f\r\n');
         inputSink.close();
 
         expect(batches.length, 3);
-        expect(batches[0], [['a', 'b']]);
-        expect(batches[1], [['c', 'd']]);
-        expect(batches[2], [['e', 'f']]);
+        expect(batches[0], [
+          ['a', 'b'],
+        ]);
+        expect(batches[1], [
+          ['c', 'd'],
+        ]);
+        expect(batches[2], [
+          ['e', 'f'],
+        ]);
       });
 
       test('maxRowsPerBatch splits large chunk into capped batches', () {
@@ -375,12 +380,12 @@ void main() {
 
         final csvFixed = Csv(autoDetect: false);
         final codecLimited = csvFixed.asCodec(maxRowsPerBatch: 3);
-        final inputSink =
-            codecLimited.decoder.startChunkedConversion(outputSink);
+        final inputSink = codecLimited.decoder.startChunkedConversion(
+          outputSink,
+        );
 
         // Send 10 rows in one chunk.
-        final rows =
-            '${List.generate(10, (i) => '$i,row$i').join('\r\n')}\r\n';
+        final rows = '${List.generate(10, (i) => '$i,row$i').join('\r\n')}\r\n';
         inputSink.add(rows);
         inputSink.close();
 
@@ -404,13 +409,17 @@ void main() {
 
         final csvFixed = Csv(autoDetect: false);
         final codecLimited = csvFixed.asCodec(maxRowsPerBatch: 100);
-        final inputSink =
-            codecLimited.decoder.startChunkedConversion(outputSink);
+        final inputSink = codecLimited.decoder.startChunkedConversion(
+          outputSink,
+        );
         inputSink.add('a,b\r\nc,d\r\n');
         inputSink.close();
 
         expect(batches.length, 1);
-        expect(batches[0], [['a', 'b'], ['c', 'd']]);
+        expect(batches[0], [
+          ['a', 'b'],
+          ['c', 'd'],
+        ]);
       });
 
       test('maxRowsPerBatch works across multiple chunks', () {
@@ -419,8 +428,9 @@ void main() {
 
         final csvFixed = Csv(autoDetect: false);
         final codecLimited = csvFixed.asCodec(maxRowsPerBatch: 2);
-        final inputSink =
-            codecLimited.decoder.startChunkedConversion(outputSink);
+        final inputSink = codecLimited.decoder.startChunkedConversion(
+          outputSink,
+        );
 
         // Chunk 1: 3 rows → should emit batch of 2 + batch of 1.
         inputSink.add('a,1\r\nb,2\r\nc,3\r\n');
@@ -429,9 +439,16 @@ void main() {
         inputSink.close();
 
         expect(batches.length, 3);
-        expect(batches[0], [['a', '1'], ['b', '2']]);
-        expect(batches[1], [['c', '3']]);
-        expect(batches[2], [['d', '4']]);
+        expect(batches[0], [
+          ['a', '1'],
+          ['b', '2'],
+        ]);
+        expect(batches[1], [
+          ['c', '3'],
+        ]);
+        expect(batches[2], [
+          ['d', '4'],
+        ]);
       });
 
       test('convert() is unaffected by maxRowsPerBatch', () {

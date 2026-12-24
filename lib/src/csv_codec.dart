@@ -58,30 +58,32 @@ class Csv {
     bool skipEmptyLines = true,
     bool skipEmptyLinesGreedy = false,
     bool parseHeaders = false,
-    dynamic Function(dynamic field, int index, String? header)? encoderTransform,
-    dynamic Function(dynamic field, int index, String? header)? decoderTransform,
+    dynamic Function(dynamic field, int index, String? header)?
+    encoderTransform,
+    dynamic Function(dynamic field, int index, String? header)?
+    decoderTransform,
     bool dynamicTyping = false,
-  })  : _encoder = CsvEncoder(
-          fieldDelimiter: fieldDelimiter,
-          lineDelimiter: lineDelimiter,
-          quoteCharacter: quoteCharacter,
-          escapeCharacter: escapeCharacter,
-          quoteMode: quoteMode,
-          addBom: addBom,
-          fieldTransform: encoderTransform,
-        ),
-        _decoder = CsvDecoder(
-          fieldDelimiter: autoDetect && _isDetectable(fieldDelimiter)
-              ? null
-              : fieldDelimiter,
-          quoteCharacter: quoteCharacter,
-          escapeCharacter: escapeCharacter,
-          skipEmptyLines: skipEmptyLines,
-          skipEmptyLinesGreedy: skipEmptyLinesGreedy,
-          parseHeaders: parseHeaders,
-          fieldTransform: decoderTransform,
-          dynamicTyping: dynamicTyping,
-        ) {
+  }) : _encoder = CsvEncoder(
+         fieldDelimiter: fieldDelimiter,
+         lineDelimiter: lineDelimiter,
+         quoteCharacter: quoteCharacter,
+         escapeCharacter: escapeCharacter,
+         quoteMode: quoteMode,
+         addBom: addBom,
+         fieldTransform: encoderTransform,
+       ),
+       _decoder = CsvDecoder(
+         fieldDelimiter: autoDetect && _isDetectable(fieldDelimiter)
+             ? null
+             : fieldDelimiter,
+         quoteCharacter: quoteCharacter,
+         escapeCharacter: escapeCharacter,
+         skipEmptyLines: skipEmptyLines,
+         skipEmptyLinesGreedy: skipEmptyLinesGreedy,
+         parseHeaders: parseHeaders,
+         fieldTransform: decoderTransform,
+         dynamicTyping: dynamicTyping,
+       ) {
     if (fieldDelimiter.isEmpty) {
       throw ArgumentError.value(
         fieldDelimiter,
@@ -203,7 +205,7 @@ class _CsvCodecAdapter extends Codec<List<List<dynamic>>, String> {
   final int? _maxRowsPerBatch;
 
   _CsvCodecAdapter(this._csv, {int? maxRowsPerBatch})
-      : _maxRowsPerBatch = maxRowsPerBatch;
+    : _maxRowsPerBatch = maxRowsPerBatch;
 
   @override
   Converter<String, List<List<dynamic>>> get decoder =>
@@ -220,7 +222,7 @@ class _CodecDecoderAdapter extends Converter<String, List<List<dynamic>>> {
   final int? _maxRowsPerBatch;
 
   _CodecDecoderAdapter(this._decoder, {int? maxRowsPerBatch})
-      : _maxRowsPerBatch = maxRowsPerBatch;
+    : _maxRowsPerBatch = maxRowsPerBatch;
 
   @override
   List<List<dynamic>> convert(String input) => _decoder.convert(input);

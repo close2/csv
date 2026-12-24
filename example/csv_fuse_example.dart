@@ -2,7 +2,8 @@ import 'dart:convert';
 import 'package:csv/csv.dart';
 
 // A simple converter that adds a column to every row.
-class AddColumnConverter extends Converter<List<List<dynamic>>, List<List<dynamic>>> {
+class AddColumnConverter
+    extends Converter<List<List<dynamic>>, List<List<dynamic>>> {
   @override
   List<List<dynamic>> convert(List<List<dynamic>> input) {
     return input.map((row) => [...row, 'Processed']).toList();

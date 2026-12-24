@@ -32,7 +32,8 @@ class CsvEncoder extends StreamTransformerBase<List<dynamic>, String> {
   final bool addBom;
 
   /// The function that can be used to transform each field before encoding.
-  final dynamic Function(dynamic field, int index, String? header)? fieldTransform;
+  final dynamic Function(dynamic field, int index, String? header)?
+  fieldTransform;
 
   /// Creates a [CsvEncoder].
   ///

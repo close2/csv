@@ -80,39 +80,48 @@ void main() {
       ]);
     });
 
-    test('stream preserves stacked delimiter prefix and trailing quote', () async {
-      final rows = await Stream.fromIterable([
-        'a::b:"',
-        'c',
-      ]).transform(const CsvDecoder(fieldDelimiter: '::')).toList();
+    test(
+      'stream preserves stacked delimiter prefix and trailing quote',
+      () async {
+        final rows = await Stream.fromIterable([
+          'a::b:"',
+          'c',
+        ]).transform(const CsvDecoder(fieldDelimiter: '::')).toList();
 
-      expect(rows, [
-        ['a', 'b:"c'],
-      ]);
-    });
+        expect(rows, [
+          ['a', 'b:"c'],
+        ]);
+      },
+    );
 
-    test('stream preserves stacked quote and delimiter prefix in quoted field', () async {
-      final rows = await Stream.fromIterable([
-        'a::":"',
-        '::c',
-      ]).transform(const CsvDecoder(fieldDelimiter: '::')).toList();
+    test(
+      'stream preserves stacked quote and delimiter prefix in quoted field',
+      () async {
+        final rows = await Stream.fromIterable([
+          'a::":"',
+          '::c',
+        ]).transform(const CsvDecoder(fieldDelimiter: '::')).toList();
 
-      expect(rows, [
-        ['a', ':', 'c'],
-      ]);
-    });
+        expect(rows, [
+          ['a', ':', 'c'],
+        ]);
+      },
+    );
 
-    test('stream preserves stacked delimiter prefix inside quoted field', () async {
-      final rows = await Stream.fromIterable([
-        '"a',
-        '":"',
-        '"b"::c',
-      ]).transform(const CsvDecoder(fieldDelimiter: '::')).toList();
+    test(
+      'stream preserves stacked delimiter prefix inside quoted field',
+      () async {
+        final rows = await Stream.fromIterable([
+          '"a',
+          '":"',
+          '"b"::c',
+        ]).transform(const CsvDecoder(fieldDelimiter: '::')).toList();
 
-      expect(rows, [
-        ['a":"b', 'c'],
-      ]);
-    });
+        expect(rows, [
+          ['a":"b', 'c'],
+        ]);
+      },
+    );
   });
 }
 

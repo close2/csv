@@ -167,11 +167,8 @@ class _DecoderEventSink implements EventSink<String> {
   final StringConversionSink _chunkedSink;
 
   _DecoderEventSink(CsvDecoder decoder, EventSink<List<dynamic>> sink)
-      : _eventSink = sink,
-        _chunkedSink = decoder._createSink(
-          sink,
-          onTransformError: sink.addError,
-        );
+    : _eventSink = sink,
+      _chunkedSink = decoder._createSink(sink, onTransformError: sink.addError);
 
   @override
   void add(String event) {
@@ -396,8 +393,7 @@ class _CsvDecoderSink extends StringConversionSink {
               isClosingQuote = true;
             } else {
               if (i > anchor) _buffer.write(chunk.substring(anchor, i));
-              _deferredCharacter =
-                  _quoteCharacter + (_deferredCharacter ?? '');
+              _deferredCharacter = _quoteCharacter + (_deferredCharacter ?? '');
               anchor = end;
               break;
             }

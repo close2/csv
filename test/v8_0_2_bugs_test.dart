@@ -13,15 +13,18 @@ void main() {
       );
     });
 
-    test('CsvDecoder unescapes doubled escapeCharacter before closing quote', () {
-      const decoder = CsvDecoder(fieldDelimiter: ',', escapeCharacter: r'\');
-      expect(
-        decoder.convert(r'"a\\",b'),
-        equals([
-          [r'a\', 'b'],
-        ]),
-      );
-    });
+    test(
+      'CsvDecoder unescapes doubled escapeCharacter before closing quote',
+      () {
+        const decoder = CsvDecoder(fieldDelimiter: ',', escapeCharacter: r'\');
+        expect(
+          decoder.convert(r'"a\\",b'),
+          equals([
+            [r'a\', 'b'],
+          ]),
+        );
+      },
+    );
 
     test('Round-trip Csv with backslash escapeCharacter', () {
       for (final mode in [QuoteMode.necessary, QuoteMode.always]) {
@@ -39,43 +42,48 @@ void main() {
   });
 
   group('Bug 2: Chunk-boundary quote deferral', () {
-    test('split at every index with backslash escapeCharacter and internal quote', () {
-      const input = 'a,"hello"world",b';
-      const expected = [
-        ['a', 'hello"world', 'b'],
-      ];
-      _verifyEveryTwoChunkSplit(
-        input,
-        expected,
-        fieldDelimiter: ',',
-        escapeCharacter: r'\',
-      );
-    });
+    test(
+      'split at every index with backslash escapeCharacter and internal quote',
+      () {
+        const input = 'a,"hello"world",b';
+        const expected = [
+          ['a', 'hello"world', 'b'],
+        ];
+        _verifyEveryTwoChunkSplit(
+          input,
+          expected,
+          fieldDelimiter: ',',
+          escapeCharacter: r'\',
+        );
+      },
+    );
 
-    test('split at every index with backslash escapeCharacter and trailing backslash', () {
-      const input = r'a,"b\\",c';
-      const expected = [
-        ['a', r'b\', 'c'],
-      ];
-      _verifyEveryTwoChunkSplit(
-        input,
-        expected,
-        fieldDelimiter: ',',
-        escapeCharacter: r'\',
-      );
-    });
+    test(
+      'split at every index with backslash escapeCharacter and trailing backslash',
+      () {
+        const input = r'a,"b\\",c';
+        const expected = [
+          ['a', r'b\', 'c'],
+        ];
+        _verifyEveryTwoChunkSplit(
+          input,
+          expected,
+          fieldDelimiter: ',',
+          escapeCharacter: r'\',
+        );
+      },
+    );
 
-    test('split at every index with multi-char delimiter and internal quote prefix', () {
-      const input = 'a::"b":x"::c';
-      const expected = [
-        ['a', 'b":x', 'c'],
-      ];
-      _verifyEveryTwoChunkSplit(
-        input,
-        expected,
-        fieldDelimiter: '::',
-      );
-    });
+    test(
+      'split at every index with multi-char delimiter and internal quote prefix',
+      () {
+        const input = 'a::"b":x"::c';
+        const expected = [
+          ['a', 'b":x', 'c'],
+        ];
+        _verifyEveryTwoChunkSplit(input, expected, fieldDelimiter: '::');
+      },
+    );
   });
 
   group('Bug 3: Quote-aware delimiter auto-detection and sep=\\t', () {
@@ -91,17 +99,20 @@ void main() {
       );
     });
 
-    test('prefers delimiter with uniform positive column count across rows', () {
-      const input = 'id;notes\n1;a, b, c, d, e\n2;f, g, h, i, j';
-      expect(
-        csv.decode(input),
-        equals([
-          ['id', 'notes'],
-          ['1', 'a, b, c, d, e'],
-          ['2', 'f, g, h, i, j'],
-        ]),
-      );
-    });
+    test(
+      'prefers delimiter with uniform positive column count across rows',
+      () {
+        const input = 'id;notes\n1;a, b, c, d, e\n2;f, g, h, i, j';
+        expect(
+          csv.decode(input),
+          equals([
+            ['id', 'notes'],
+            ['1', 'a, b, c, d, e'],
+            ['2', 'f, g, h, i, j'],
+          ]),
+        );
+      },
+    );
 
     test('preserves tab in sep=\\t hint', () {
       const input = 'sep=\t\r\nA\tB\tC';
@@ -116,13 +127,20 @@ void main() {
 
   group('Bug 4: Quoted empty field "" preservation', () {
     test('csv.decode preserves single quoted empty field', () {
-      expect(csv.decode('""'), equals([['']]));
+      expect(
+        csv.decode('""'),
+        equals([
+          [''],
+        ]),
+      );
     });
 
     test('skipEmptyLines: false preserves single quoted empty field', () {
       expect(
         const CsvDecoder(skipEmptyLines: false).convert('""'),
-        equals([['']]),
+        equals([
+          [''],
+        ]),
       );
     });
 
