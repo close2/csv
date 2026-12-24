@@ -12,8 +12,8 @@ import 'csv_row.dart';
 /// and returns the full CSV string.
 class CsvEncoder extends StreamTransformerBase<List<dynamic>, String> {
   /// The separator between fields.
-  /// A delimiter that is empty or equal to [quoteCharacter] throws
-  /// [ArgumentError] when encoding starts.
+  /// A delimiter that is empty or equal to [quoteCharacter] or [lineDelimiter]
+  /// throws [ArgumentError] when encoding starts.
   final String fieldDelimiter;
 
   /// The separator between lines.
@@ -82,6 +82,13 @@ class CsvEncoder extends StreamTransformerBase<List<dynamic>, String> {
         lineDelimiter,
         'lineDelimiter',
         'must not be empty',
+      );
+    }
+    if (fieldDelimiter == lineDelimiter) {
+      throw ArgumentError.value(
+        fieldDelimiter,
+        'fieldDelimiter',
+        'must not be equal to lineDelimiter',
       );
     }
     if (quoteCharacter.length != 1) {

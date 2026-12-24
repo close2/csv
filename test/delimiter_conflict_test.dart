@@ -80,4 +80,36 @@ void main() {
       ['a', 'b'],
     ]);
   });
+
+  group('a fieldDelimiter equal to the lineDelimiter is rejected by', () {
+    test('Csv', () {
+      // The default line delimiter.
+      expect(() => Csv(fieldDelimiter: '\r\n'), rejects('\r\n'));
+      expect(
+        () => Csv(fieldDelimiter: '\n', lineDelimiter: '\n'),
+        rejects('\n'),
+      );
+      expect(() => Csv(fieldDelimiter: ';', lineDelimiter: ';'), rejects(';'));
+    });
+
+    test('CsvEncoder', () async {
+      const encoder = CsvEncoder(fieldDelimiter: '\n', lineDelimiter: '\n');
+      expect(() => encoder.convert([]), rejects('\n'));
+      await expectLater(
+        () => Stream<List<dynamic>>.value(['a']).transform(encoder).toList(),
+        rejects('\n'),
+      );
+    });
+  });
+
+  test('a newline is a valid delimiter if lines end differently', () {
+    final rows = [
+      ['a', '', 'b\nc'],
+      ['d\r', 'e', ''],
+    ];
+    for (final (field, line) in [('\n', '\r\n'), ('\r', '\n')]) {
+      final csv = Csv(fieldDelimiter: field, lineDelimiter: line);
+      expect(csv.decode(csv.encode(rows)), rows);
+    }
+  });
 }
