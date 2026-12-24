@@ -30,7 +30,8 @@ class Csv {
 
   /// Creates a [Csv] instance with the given parameters.
   ///
-  /// [fieldDelimiter]: The separator between fields (default: ',').
+  /// [fieldDelimiter]: The separator between fields (default: ','). Must differ
+  /// from [quoteCharacter].
   /// [lineDelimiter]: The separator between lines (default: '\r\n').
   /// [quoteCharacter]: The character used for quoting fields (default: '"').
   /// [escapeCharacter]: The character used for escaping quotes (defaults to [quoteCharacter]).
@@ -89,6 +90,13 @@ class Csv {
         fieldDelimiter,
         'fieldDelimiter',
         'must not be empty',
+      );
+    }
+    if (fieldDelimiter == quoteCharacter) {
+      throw ArgumentError.value(
+        fieldDelimiter,
+        'fieldDelimiter',
+        'must not be equal to quoteCharacter',
       );
     }
     if (lineDelimiter.isEmpty) {
