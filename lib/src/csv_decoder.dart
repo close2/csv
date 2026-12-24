@@ -14,7 +14,8 @@ import 'csv_row.dart';
 /// as a `List<List<dynamic>>`.
 class CsvDecoder extends StreamTransformerBase<String, List<dynamic>> {
   /// The separator between fields. If null, it will be auto-detected.
-  /// An empty delimiter throws [ArgumentError] when conversion starts.
+  /// A delimiter that is empty or equal to [quoteCharacter] throws
+  /// [ArgumentError] when conversion starts.
   final String? fieldDelimiter;
 
   /// The character used for quoting fields.
@@ -120,6 +121,13 @@ class CsvDecoder extends StreamTransformerBase<String, List<dynamic>> {
         quoteCharacter,
         'quoteCharacter',
         'must be a single character',
+      );
+    }
+    if (delimiter == quoteCharacter) {
+      throw ArgumentError.value(
+        delimiter,
+        'fieldDelimiter',
+        'must not be equal to quoteCharacter',
       );
     }
     final escape = escapeCharacter;
@@ -552,7 +560,8 @@ class _CsvDecoderSink extends StringConversionSink {
       if (newlineIndex != -1) {
         final sepLine = head.substring(0, newlineIndex);
         final potentialSep = sepLine.substring(4);
-        if (potentialSep.isNotEmpty) {
+        // An unusable hint is treated as data, it must not fail the decoding.
+        if (potentialSep.isNotEmpty && potentialSep != _quoteCharacter) {
           _delimiter = potentialSep;
           offset += newlineIndex;
           // Skip the newline as well
@@ -723,7 +732,8 @@ class _CsvDecoderSink extends StringConversionSink {
   /// 1. Frequency: Total number of occurrences outside quoted fields.
   /// 2. Consistency: Uniform delimiter count across non-empty rows.
   String _detectDelimiter(String input) {
-    if (input.isEmpty) return ',';
+    final fallback = _quoteCharacter == ',' ? ';' : ',';
+    if (input.isEmpty) return fallback;
     const possibleDelimiters = [',', ';', '\t', '|'];
     final int quoteCode = _quoteCharacter.codeUnitAt(0);
     final int escapeCode = (_escapeCharacter ?? _quoteCharacter).codeUnitAt(0);
@@ -736,7 +746,7 @@ class _CsvDecoderSink extends StringConversionSink {
     var maxScore = -1;
 
     for (final delimiter in possibleDelimiters) {
-      if (!input.contains(delimiter)) continue;
+      if (delimiter == _quoteCharacter || !input.contains(delimiter)) continue;
       final int delimCode = delimiter.codeUnitAt(0);
 
       var inQuotes = false;
@@ -836,6 +846,6 @@ class _CsvDecoderSink extends StringConversionSink {
         bestDelimiter = delimiter;
       }
     }
-    return bestDelimiter ?? ',';
+    return bestDelimiter ?? fallback;
   }
 }
